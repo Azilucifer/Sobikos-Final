@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [FrontController::class, 'index'])->name('front.index');
 Route::get('/details/{slug}', [FrontController::class, 'details'])->name('front.details');
 Route::get('/category/{slug}', [FrontController::class, 'category'])->name('category.show');
+Route::get('/map', [FrontController::class, 'map'])->name('front.map');
 
 
 // --- 2. HALAMAN USER (WAJIB LOGIN) ---

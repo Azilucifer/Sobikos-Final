@@ -52,4 +52,10 @@ class FrontController extends Controller
         // 3. Lempar ke View baru (nanti kita bikin view-nya)
         return view('front.category', compact('category', 'boardingHouses'));
     }
+
+    // --- TUGAS 1: HALAMAN PETA LOKASI ---
+    public function map()
+    {
+        return view('front.map');
+    }
 }

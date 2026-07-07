@@ -49,6 +49,76 @@
                 </div>
             </div>
 
+            {{-- PETA LOKASI KOS (TUGAS 1 - LEAFLET MINI MAP) --}}
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-6 pb-4">
+                    <h2 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+                        Lokasi di Peta
+                    </h2>
+                    <p class="text-gray-500 text-sm mt-1">Lokasi otomatis berdasarkan alamat kos</p>
+                </div>
+                <div id="detailMap" style="height: 350px; width: 100%;"></div>
+                <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+                    <span id="mapStatus" class="text-xs text-gray-400 flex items-center gap-1.5">
+                        <span class="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></span>
+                        Mencari lokasi...
+                    </span>
+                    <a href="{{ route('front.map') }}" class="text-xs text-blue-600 hover:text-blue-800 font-medium transition flex items-center gap-1">
+                        Buka Peta Lengkap
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+                </div>
+            </div>
+
+            {{-- Leaflet CSS & JS untuk Detail Map --}}
+            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+                integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+                integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Inisialisasi peta mini di halaman detail
+                    const detailMap = L.map('detailMap').setView([-2.5, 118.0], 5);
+                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                    }).addTo(detailMap);
+
+                    // Auto-geocoding alamat kos via Nominatim API
+                    const address = @json($boardingHouse->address . ', ' . $boardingHouse->city->name . ', Indonesia');
+                    const url = `https://nominatim.openstreetmap.org/search?` + new URLSearchParams({
+                        q: address,
+                        format: 'json',
+                        limit: 1,
+                        countrycodes: 'id'
+                    });
+
+                    fetch(url, {
+                        headers: { 'User-Agent': 'SobiKos/1.0' }
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        const statusEl = document.getElementById('mapStatus');
+                        if (data.length > 0) {
+                            const lat = parseFloat(data[0].lat);
+                            const lon = parseFloat(data[0].lon);
+                            detailMap.setView([lat, lon], 16);
+                            L.marker([lat, lon]).addTo(detailMap)
+                                .bindPopup(`<b>{{ $boardingHouse->name }}</b><br>{{ $boardingHouse->address }}`)
+                                .openPopup();
+                            statusEl.innerHTML = '<span class="w-2 h-2 bg-green-500 rounded-full"></span> Lokasi ditemukan';
+                        } else {
+                            statusEl.innerHTML = '<span class="w-2 h-2 bg-red-400 rounded-full"></span> Lokasi tidak ditemukan di peta';
+                        }
+                    })
+                    .catch(() => {
+                        document.getElementById('mapStatus').innerHTML =
+                            '<span class="w-2 h-2 bg-red-400 rounded-full"></span> Gagal memuat peta';
+                    });
+                });
+            </script>
+
             {{-- FASILITAS UNGGULAN --}}
             <div>
                 <h2 class="text-2xl font-bold mb-6 text-gray-900">Fasilitas Unggulan</h2>

@@ -1,0 +1,92 @@
+"A datetime string with format `Y-m-d H:i:s`, e.g. `2018-05-23 13:43:32`."
+scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+
+# ============================================
+# SCHEMA GRAPHQL - SobiKos (Entitas Kamar)
+# Lokasi: graphql/schema.graphql
+# ============================================
+
+"Entitas Kamar kos. Mapping ke tabel `rooms` di database."
+type Kamar {
+    "ID unik kamar"
+    id: ID!
+
+    "Nama kamar (kolom: name)"
+    nama_kamar: String! @rename(attribute: "name")
+
+    "Harga per bulan dalam Rupiah (kolom: price_per_month)"
+    harga: Float! @rename(attribute: "price_per_month")
+
+    "Tipe kamar, misal: Deluxe, Standard (kolom: room_type)"
+    tipe_kamar: String @rename(attribute: "room_type")
+
+    "Luas kamar dalam m² (kolom: square_feet)"
+    luas_m2: Float @rename(attribute: "square_feet")
+
+    "Kapasitas orang per kamar"
+    kapasitas: Int @rename(attribute: "capacity")
+
+    "Status ketersediaan kamar (kolom: is_available)"
+    status_tersedia: Boolean! @rename(attribute: "is_available")
+
+    "Relasi ke Kos (BoardingHouse)"
+    kos: BoardingHouse! @belongsTo(relation: "boardingHouse")
+
+    "Tanggal data dibuat"
+    created_at: DateTime!
+
+    "Tanggal data terakhir diupdate"
+    updated_at: DateTime!
+}
+
+"Entitas Kos / Boarding House."
+type BoardingHouse {
+    id: ID!
+    name: String!
+    slug: String!
+    address: String
+    description: String
+    kota: City @belongsTo(relation: "city")
+}
+
+"Entitas Kota."
+type City {
+    id: ID!
+    name: String!
+}
+
+# ============================================
+# QUERY (Baca Data)
+# ============================================
+type Query {
+    "Ambil semua kamar."
+    kamars: [Kamar!]! @all(model: "App\\Models\\Room")
+
+    "Ambil satu kamar berdasarkan ID."
+    kamar(
+        "Cari berdasarkan ID."
+        id: ID! @eq
+    ): Kamar @find(model: "App\\Models\\Room")
+
+    "Ambil kamar dengan pagination."
+    kamarsPaginated(
+        "Filter berdasarkan status ketersediaan."
+        status_tersedia: Boolean @rename(attribute: "is_available") @eq
+    ): [Kamar!]! @paginate(model: "App\\Models\\Room", defaultCount: 10)
+}
+
+# ============================================
+# MUTATION (Tulis Data)
+# ============================================
+type Mutation {
+    "Tambah kamar baru."
+    createKamar(
+        boarding_house_id: Int!
+        name: String!
+        price_per_month: Float!
+        room_type: String
+        square_feet: Float
+        capacity: Int
+        is_available: Boolean
+    ): Kamar @create(model: "App\\Models\\Room")
+}
