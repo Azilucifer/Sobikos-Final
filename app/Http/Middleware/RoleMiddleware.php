@@ -9,25 +9,25 @@ use Symfony\Component\HttpFoundation\Response;
 class RoleMiddleware
 {
     /**
-     * Handle an incoming request.
-     *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
-   public function handle(Request $request, Closure $next, $role): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        // 1. Cek apakah user sudah login? Kalau belum, tendang ke login.
-        if (! $request->user()) {
-            return redirect('/login');
+        $user = $request->user();
+
+        if (! $user) {
+            return redirect()->route('login');
         }
 
-        // 2. Cek apakah Role user sesuai dengan yang diminta?
-        // Misal: Kita minta 'owner', tapi yang datang 'tenant', maka DITOLAK.
-        if ($request->user()->role !== $role) {
-            // Kalau dia maksa masuk area Admin, lempar dia ke Halaman Depan
-            return redirect('/'); 
+        if (! in_array($user->role, $roles, true)) {
+            if ($user->isManager()) {
+                return redirect()->route('dashboard')
+                    ->with('error', 'Akses tersebut hanya tersedia untuk Administrator utama.');
+            }
+
+            return redirect()->route('front.index');
         }
 
-        // 3. Kalau aman, silakan lewat.
         return $next($request);
     }
 }

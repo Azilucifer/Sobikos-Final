@@ -3,19 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Testimonial;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth; // <--- WAJIB ADA
+use Illuminate\Support\Facades\Auth;
 
 class TestimonialController extends Controller
 {
-    // HANYA MELIHAT DAFTAR REVIEW MILIK KOS SENDIRI
     public function index()
     {
-        // REVISI ACCESS RIGHT ✅
-        // Kita gunakan whereHas untuk memfilter testimonial berdasarkan pemilik boarding house
+        $user = Auth::user();
+
         $testimonials = Testimonial::with(['boardingHouse', 'user'])
-            ->whereHas('boardingHouse', function($query) {
-                $query->where('user_id', Auth::id());
+            ->when(! $user->isAdmin(), function ($query) use ($user) {
+                $query->whereHas('boardingHouse', fn ($q) => $q->where('user_id', $user->id));
             })
             ->latest()
             ->get();
@@ -23,16 +21,15 @@ class TestimonialController extends Controller
         return view('admin.testimonials.index', compact('testimonials'));
     }
 
-    // ADMIN CUMA BOLEH HAPUS REVIEW DI KOS MILIKNYA SENDIRI
     public function destroy(Testimonial $testimonial)
     {
-        // KEAMANAN: Cek apakah review ini ada di kos milik user yang login?
-        if ($testimonial->boardingHouse->user_id != Auth::id()) {
-            abort(403, 'Anda tidak berhak menghapus testimoni ini.');
+        if (! Auth::user()->ownsOrIsAdmin($testimonial->boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak menghapus ulasan ini.');
         }
 
         $testimonial->delete();
-        
-        return redirect()->route('testimonials.index')->with('success', 'Testimoni berhasil dihapus.');
+
+        return redirect()->route('testimonials.index')
+            ->with('success', 'Ulasan berhasil dihapus.');
     }
 }

@@ -2,115 +2,117 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Transaction;
-use App\Models\Room;
 use App\Models\BoardingHouse;
+use App\Models\Room;
+use App\Models\Transaction;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage; // Wajib buat hapus/cek gambar
-use Carbon\Carbon; // Wajib buat hitung tanggal
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class TransactionController extends Controller
 {
-    // =================================================================
-    // BAGIAN 1: CUSTOMER / PENYEWA (LOGIKA BOOKING BARU)
-    // =================================================================
-
-    // Method ini yang dipanggil saat user klik "AJUKAN SEWA"
     public function store(Request $request, $slug, $roomSlug)
     {
-        // 1. Validasi Input (Sesuai Form Baru)
-        $request->validate([
-            'phone_number'   => 'required|numeric',
-            'start_date'     => 'required|date',
-            // UPDATE: Hapus 'after:start_date' supaya bisa booking 1 hari (tanggal sama)
-            'end_date'       => 'required|date', 
-            'payment_method' => 'required|in:BNI,QRIS,CASH',
-            'payment_type'   => 'required|in:FULL,DP',
-            // Gambar wajib diupload kalau bukan CASH
-            'payment_proof'  => 'required_if:payment_method,BNI,QRIS|image|mimes:jpeg,png,jpg|max:2048',
+        $validated = $request->validate([
+            'phone_number'   => ['required', 'string', 'regex:/^[0-9+\-\s]{8,20}$/'],
+            'start_date'     => ['required', 'date', 'after_or_equal:today'],
+            'end_date'       => ['required', 'date', 'after:start_date'],
+            'payment_method' => ['required', 'in:BNI,QRIS,CASH'],
+            'payment_type'   => ['required', 'in:FULL,DP'],
+            'payment_proof'  => ['required_if:payment_method,BNI,QRIS', 'nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ]);
 
-        // 2. Ambil Data Kamar & Kos
-        // Pastikan parameter di route web.php sesuai ($slug, $roomSlug)
         $boardingHouse = BoardingHouse::where('slug', $slug)->firstOrFail();
-        $room = Room::where('id', $roomSlug)->firstOrFail();
 
-        // 3. Cek Ketersediaan Kamar (Biar gak double booking)
-        if (!$room->is_available) {
-            return redirect()->back()->with('error', 'Maaf, kamar ini sudah terisi.');
-        }
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->startOfDay();
+        $days = (int) $startDate->diffInDays($endDate);
 
-        // 4. Hitung Durasi & Total Harga (Logika Baru)
-        $startDate = Carbon::parse($request->start_date);
-        $endDate   = Carbon::parse($request->end_date);
-        
-        // Hitung selisih hari
-        $days = $startDate->diffInDays($endDate); 
-
-        // UPDATE: LOGIKA MINIMAL 1 HARI (Supaya harga tidak Rp 0)
         if ($days < 1) {
-            $days = 1;
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['end_date' => 'Tanggal selesai sewa harus minimal 1 hari setelah tanggal mulai.']);
         }
 
-        // Rumus: (Harga Per Bulan / 30) * Total Hari
-        $pricePerDay = $room->price_per_month / 30;
-        $totalAmount = ceil($days * $pricePerDay); // Bulatkan ke atas
+        $user = Auth::user();
 
-        // 5. Hitung Sisa Bayar (Jika DP)
-        $remainingAmount = 0;
-        if ($request->payment_type === 'DP') {
-            // Logika: User bayar 50% dulu, sisanya nanti
-            // Total tagihan tetap Full, tapi sisa tagihan dicatat
-            $remainingAmount = $totalAmount * 0.5; 
+        $created = DB::transaction(function () use ($request, $validated, $boardingHouse, $roomSlug, $startDate, $endDate, $days, $user) {
+            $room = Room::where('id', $roomSlug)
+                ->where('boarding_house_id', $boardingHouse->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $isActiveTenantExtending = ! $room->is_available && Transaction::where('room_id', $room->id)
+                ->where('user_id', $user->id)
+                ->where('payment_status', 'paid')
+                ->exists();
+
+            if (! $room->is_available && ! $isActiveTenantExtending) {
+                return false;
+            }
+
+            $totalAmount = (int) ceil(($room->price_per_month / 30) * $days);
+            $remainingAmount = $validated['payment_type'] === 'DP'
+                ? (int) floor($totalAmount * 0.5)
+                : 0;
+
+            $proofPath = $request->hasFile('payment_proof')
+                ? $request->file('payment_proof')->store('assets/bukti_bayar', 'public')
+                : null;
+
+            do {
+                $code = 'TRX-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
+            } while (Transaction::where('code', $code)->exists());
+
+            Transaction::create([
+                'code'              => $code,
+                'user_id'           => $user->id,
+                'boarding_house_id' => $boardingHouse->id,
+                'room_id'           => $room->id,
+                'name'              => $user->name,
+                'email'             => $user->email,
+                'phone_number'      => $validated['phone_number'],
+                'payment_method'    => $validated['payment_method'],
+                'payment_status'    => 'pending',
+                'start_date'        => $startDate->toDateString(),
+                'end_date'          => $endDate->toDateString(),
+                'duration'          => $days,
+                'total_amount'      => $totalAmount,
+                'transaction_date'  => now()->toDateString(),
+                'payment_type'      => $validated['payment_type'],
+                'remaining_amount'  => $remainingAmount,
+                'payment_proof'     => $proofPath,
+            ]);
+
+            $room->update(['is_available' => false]);
+
+            if (empty($user->phone_number)) {
+                $user->update(['phone_number' => $validated['phone_number']]);
+            }
+
+            return true;
+        });
+
+        if (! $created) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Kamar ini sudah terisi atau sedang diproses untuk penyewa lain.');
         }
 
-        // 6. Proses Upload Gambar Bukti Bayar
-        $proofPath = null;
-        if ($request->hasFile('payment_proof')) {
-            $proofPath = $request->file('payment_proof')->store('assets/bukti_bayar', 'public');
-        }
-
-        // 7. Simpan ke Database
-        Transaction::create([
-            'code'              => 'TRX-' . mt_rand(10000, 99999) . '-' . Carbon::now()->format('dmY'),
-            'user_id'           => Auth::id(),
-            'boarding_house_id' => $boardingHouse->id,
-            'room_id'           => $room->id,
-            'name'              => Auth::user()->name,
-            'email'             => Auth::user()->email,
-            'phone_number'      => $request->phone_number,
-            'payment_method'    => $request->payment_method,
-            'payment_status'    => 'pending', // Default Pending
-            'start_date'        => $startDate,
-            'end_date'          => $endDate,
-            'duration'          => $days, // Simpan total hari yang benar
-            'total_amount'      => $totalAmount,
-            'payment_type'      => $request->payment_type,     // FULL / DP
-            'remaining_amount'  => $remainingAmount,           // Sisa hutang
-            'payment_proof'     => $proofPath,                 // Foto bukti
-        ]);
-
-        // ============================================================
-        // UPDATE KRUSIAL: LANGSUNG KUNCI KAMAR SAAT BOOKING MASUK
-        // ============================================================
-        // Ini mencegah orang lain booking kamar yang sama saat admin belum verifikasi
-        $room->update(['is_available' => false]); 
-
-        // 8. Redirect Sukses
-        return redirect()->route('front.index')->with('success', 'Booking Berhasil! Kamar telah diamankan untuk Anda sementara menunggu konfirmasi Admin.');
+        return redirect()->route('front.my_bookings')
+            ->with('success', 'Pengajuan sewa berhasil dikirim. Kamar telah diamankan sambil menunggu konfirmasi pengelola.');
     }
-
-    // =================================================================
-    // BAGIAN 2: ADMIN / PEMILIK KOS (MANAJEMEN TRANSAKSI)
-    // =================================================================
 
     public function index()
     {
-        // Menampilkan transaksi milik kos user yang sedang login
-        $transactions = Transaction::with(['user', 'room.boardingHouse'])
-            ->whereHas('room.boardingHouse', function($query) {
-                $query->where('user_id', Auth::id());
+        $user = Auth::user();
+
+        $transactions = Transaction::with(['user', 'room', 'boardingHouse'])
+            ->when(! $user->isAdmin(), function ($query) use ($user) {
+                $query->whereHas('room.boardingHouse', fn ($q) => $q->where('user_id', $user->id));
             })
             ->latest()
             ->get();
@@ -120,88 +122,102 @@ class TransactionController extends Controller
 
     public function show(Transaction $transaction)
     {
-        // Keamanan: Cek apakah transaksi ini milik kos admin yang login
-        if ($transaction->room->boardingHouse->user_id != Auth::id()) {
+        $transaction->load(['user', 'room.boardingHouse', 'boardingHouse']);
+
+        if (! Auth::user()->ownsOrIsAdmin($transaction->room->boardingHouse->user_id)) {
             abort(403, 'Anda tidak berhak melihat transaksi ini.');
         }
 
-        $transaction->load(['user', 'room', 'boardingHouse']);
         return view('admin.transactions.show', compact('transaction'));
     }
 
     public function update(Request $request, Transaction $transaction)
     {
-        // Keamanan
-        if ($transaction->room->boardingHouse->user_id != Auth::id()) {
+        $transaction->load('room.boardingHouse');
+
+        if (! Auth::user()->ownsOrIsAdmin($transaction->room->boardingHouse->user_id)) {
             abort(403, 'Anda tidak berhak mengubah transaksi ini.');
         }
 
-        // Validasi Status
-        $request->validate([
-            'payment_status' => 'required|in:pending,paid,failed'
+        $validated = $request->validate([
+            'payment_status' => ['required', 'in:pending,paid,failed'],
+            'action'         => ['nullable', 'in:settle_dp'],
         ]);
 
-        // ============================================================
-        // LOGIKA BARU: PELUNASAN DP & UPDATE STATUS
-        // ============================================================
-        
-        // Jika admin kirim status 'paid', DAN transaksi sebelumnya adalah 'DP'
-        // Maka kita anggap ini adalah pelunasan sisa pembayaran.
-        if ($request->payment_status == 'paid' && $transaction->payment_type == 'DP') {
-            $transaction->update([
-                'payment_status'   => 'paid',
-                'payment_type'     => 'FULL', // Ubah tipe jadi Lunas/Full
-                'remaining_amount' => 0       // Nol-kan sisa hutang
-            ]);
-        } else {
-            // Update status biasa (misal dari pending ke paid, atau pending ke failed)
-            $transaction->update([
-                'payment_status' => $request->payment_status
-            ]);
-        }
+        DB::transaction(function () use ($validated, $transaction) {
+            $newStatus = $validated['payment_status'];
+            $isSettlingDp = $newStatus === 'paid'
+                && $transaction->payment_type === 'DP'
+                && (($validated['action'] ?? null) === 'settle_dp' || $transaction->payment_status === 'paid');
 
-        // ============================================================
-        // LOGIKA OTOMATIS: UPDATE KETERSEDIAAN KAMAR
-        // ============================================================
-        $room = $transaction->room;
-
-        if ($room) {
-            // Jika status PAID (Baik Lunas atau DP diterima) -> Kamar TETAP PENUH
-            if ($request->payment_status == 'paid') {
-                $room->update(['is_available' => false]);
-            } 
-            // Jika status FAILED (Ditolak) -> Kamar DIBUKA KEMBALI
-            elseif ($request->payment_status == 'failed') {
-                $room->update(['is_available' => true]);
+            if ($isSettlingDp) {
+                $transaction->update([
+                    'payment_status'   => 'paid',
+                    'payment_type'     => 'FULL',
+                    'remaining_amount' => 0,
+                ]);
+            } elseif ($newStatus === 'paid' && $transaction->payment_type === 'FULL') {
+                $transaction->update([
+                    'payment_status'   => 'paid',
+                    'remaining_amount' => 0,
+                ]);
+            } else {
+                // Jika verifikasi awal DP (pending -> paid), tetap pertahankan payment_type = 'DP' & remaining_amount
+                $transaction->update([
+                    'payment_status' => $newStatus,
+                ]);
             }
-            // Jika status PENDING -> Biarkan sesuai kondisi awal (biasanya tertutup karena logic store)
-        }
+
+            $room = $transaction->room;
+            if ($room) {
+                if ($newStatus === 'paid') {
+                    $room->update(['is_available' => false]);
+                } elseif ($newStatus === 'failed') {
+                    $hasOtherActive = Transaction::where('room_id', $room->id)
+                        ->where('id', '!=', $transaction->id)
+                        ->whereIn('payment_status', ['pending', 'paid'])
+                        ->exists();
+
+                    if (! $hasOtherActive) {
+                        $room->update(['is_available' => true]);
+                    }
+                }
+            }
+        });
 
         return redirect()->back()
-            ->with('success', 'Status transaksi diperbarui! Data pembayaran telah disesuaikan.');
+            ->with('success', 'Status transaksi dan ketersediaan kamar berhasil diperbarui.');
     }
 
     public function destroy(Transaction $transaction)
     {
-        // Keamanan
-        if ($transaction->room->boardingHouse->user_id != Auth::id()) {
+        $transaction->load('room.boardingHouse');
+
+        if (! Auth::user()->ownsOrIsAdmin($transaction->room->boardingHouse->user_id)) {
             abort(403, 'Anda tidak berhak menghapus transaksi ini.');
         }
 
-        // 1. Buka kunci kamar sebelum hapus transaksi (Penting!)
-        $room = $transaction->room;
-        if($room) {
-            $room->update(['is_available' => true]);
-        }
+        DB::transaction(function () use ($transaction) {
+            $room = $transaction->room;
 
-        // 2. Hapus file bukti bayar dari penyimpanan (Opsional, biar bersih)
-        if ($transaction->payment_proof && Storage::disk('public')->exists($transaction->payment_proof)) {
-            Storage::disk('public')->delete($transaction->payment_proof);
-        }
+            if ($transaction->payment_proof && Storage::disk('public')->exists($transaction->payment_proof)) {
+                Storage::disk('public')->delete($transaction->payment_proof);
+            }
 
-        // 3. Hapus data di database
-        $transaction->delete();
-        
-        return redirect()->back()->with('success', 'Transaksi berhasil dihapus.');
+            $transaction->delete();
+
+            if ($room) {
+                $hasOtherActive = Transaction::where('room_id', $room->id)
+                    ->whereIn('payment_status', ['pending', 'paid'])
+                    ->exists();
+
+                if (! $hasOtherActive) {
+                    $room->update(['is_available' => true]);
+                }
+            }
+        });
+
+        return redirect()->back()
+            ->with('success', 'Data transaksi berhasil dihapus.');
     }
 }

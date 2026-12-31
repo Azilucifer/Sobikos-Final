@@ -1,30 +1,40 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ config('app.name', 'SobiKos') }}</title>
 
-        <title>{{ config('app.name', 'SobiKos') }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap" rel="stylesheet" />
 
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
-
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    </head>
-    <body class="font-sans text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-blue-50">
-            <div>
-                <a href="/" class="flex items-center mb-6 text-4xl font-extrabold tracking-tight">
-                    <span class="text-blue-900">SOBI</span><span class="text-yellow-500">KOS</span>
-                </a>
-            </div>
-
-            <div class="w-full sm:max-w-md mt-6 px-8 py-10 bg-white shadow-xl shadow-blue-100 sm:rounded-2xl border border-blue-50">
-                {{ $slot }}
-            </div>
-            
-            <p class="mt-8 text-sm text-gray-500">© 2025 SobiKos. All rights reserved.</p>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="min-h-screen font-sans bg-background text-foreground antialiased flex flex-col justify-between">
+    <div class="flex-1 flex flex-col justify-center items-center px-4 py-10 sm:py-14">
+        <div class="w-full max-w-md mb-6 flex items-center justify-between">
+            <a href="{{ route('front.index') }}" class="inline-flex items-center gap-2.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
+                <span class="size-8 rounded-lg bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.25v-6.5h-5.5V21H4a1 1 0 0 1-1-1v-9.5Z" />
+                    </svg>
+                </span>
+                <span class="font-display text-lg font-medium tracking-[-0.02em]">SobiKos</span>
+            </a>
+            <a href="{{ route('front.index') }}" class="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Kembali ke beranda
+            </a>
         </div>
-    </body>
+
+        <x-ui.card class="w-full max-w-md p-6 sm:p-8">
+            {{ $slot }}
+        </x-ui.card>
+    </div>
+
+    <footer class="py-6 text-center text-xs text-muted-foreground">
+        &copy; {{ date('Y') }} SobiKos. Hak cipta dilindungi.
+    </footer>
+</body>
 </html>

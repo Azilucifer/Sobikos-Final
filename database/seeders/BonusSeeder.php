@@ -3,45 +3,53 @@
 namespace Database\Seeders;
 
 use App\Models\Bonus;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class BonusSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
+        $ownerId = User::whereIn('role', ['owner', 'admin'])->value('id');
+
         $bonuses = [
             [
-                'name' => 'Free WiFi',
-                'image' => 'wifi.png', // Nanti bisa diganti lewat Dashboard
-                'description' => 'Koneksi internet cepat untuk kerja atau hiburan.',
+                'name' => 'WiFi Berkecepatan Tinggi',
+                'icon' => 'wifi',
+                'image' => null,
+                'description' => 'Koneksi internet stabil 24 jam untuk kerja dan kuliah.',
             ],
             [
-                'name' => 'AC Dingin',
-                'image' => 'ac.png',
-                'description' => 'Udara sejuk bikin tidur makin nyenyak.',
+                'name' => 'Pendingin Ruangan (AC)',
+                'icon' => 'ac',
+                'image' => null,
+                'description' => 'AC rutin diservis agar suhu kamar tetap nyaman.',
             ],
             [
-                'name' => 'Kasur Empuk',
-                'image' => 'bed.png',
-                'description' => 'Kasur kualitas terbaik untuk istirahat maksimal.',
+                'name' => 'Kasur Springbed',
+                'icon' => 'bed',
+                'image' => null,
+                'description' => 'Kasur bersih lengkap dengan bantal dan seprai.',
             ],
             [
                 'name' => 'Kamar Mandi Dalam',
-                'image' => 'toilet.png',
-                'description' => 'Privasi terjaga, bersih dan nyaman.',
+                'icon' => 'bath',
+                'image' => null,
+                'description' => 'Kamar mandi pribadi di dalam kamar dengan kloset duduk.',
             ],
             [
-                'name' => 'Lemari Baju',
-                'image' => 'cupboard.png',
-                'description' => 'Simpan pakaianmu agar tetap rapi.',
+                'name' => 'Lemari Pakaian',
+                'icon' => 'wardrobe',
+                'image' => null,
+                'description' => 'Lemari dua pintu dengan kunci penyimpanan pribadi.',
             ],
         ];
 
         foreach ($bonuses as $bonus) {
-            Bonus::create($bonus);
+            Bonus::firstOrCreate(
+                ['name' => $bonus['name'], 'user_id' => $ownerId],
+                $bonus + ['user_id' => $ownerId]
+            );
         }
     }
 }

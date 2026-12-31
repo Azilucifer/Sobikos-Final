@@ -1,243 +1,225 @@
 @extends('layouts.admin')
 
-@section('header')
-    Detail Transaksi #{{ $transaction->code }}
-@endsection
+@section('header', 'Rincian transaksi ' . $transaction->code)
 
 @section('content')
-    <div class="py-12">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
-            
-            @if(session('success'))
-                <div class="mb-6 bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow-sm">
-                    <p class="font-bold">Berhasil!</p>
-                    <p>{{ session('success') }}</p>
-                </div>
-            @endif
+    <div class="max-w-5xl flex flex-col gap-6">
+        {{-- Baris Kembali & Status Utama --}}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <x-ui.button href="{{ route('transactions.index') }}" variant="outline" size="sm">
+                    &larr; Daftar transaksi
+                </x-ui.button>
+                <span class="text-xs text-muted-foreground tabular-nums">
+                    Diajukan {{ \Carbon\Carbon::parse($transaction->created_at)->format('d M Y, H:i') }} WIB
+                </span>
+            </div>
 
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-8 text-gray-900">
-                    
-                    {{-- HEADER & STATUS --}}
-                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 pb-6 border-b gap-4">
-                        <div>
-                            <h2 class="text-2xl font-bold text-gray-800">Detail Pesanan</h2>
-                            <p class="text-gray-500 text-sm">Kode: <span class="font-mono font-bold">{{ $transaction->code }}</span></p>
-                            <p class="text-gray-500 text-sm">Dibuat pada: {{ \Carbon\Carbon::parse($transaction->created_at)->format('d M Y, H:i') }}</p>
-                        </div>
-                        <div>
-                            @if($transaction->payment_status == 'paid')
-                                @if($transaction->payment_type == 'DP')
-                                    <span class="bg-blue-100 text-blue-800 text-lg font-bold px-5 py-2 rounded-full border border-blue-200 shadow-sm flex items-center gap-2">
-                                        🔹 DP DITERIMA (BELUM LUNAS)
-                                    </span>
-                                @else
-                                    <span class="bg-green-100 text-green-800 text-lg font-bold px-5 py-2 rounded-full border border-green-200 shadow-sm flex items-center gap-2">
-                                        ✅ SUDAH LUNAS / DISETUJUI
-                                    </span>
-                                @endif
-                            @elseif($transaction->payment_status == 'pending')
-                                <span class="bg-yellow-100 text-yellow-800 text-lg font-bold px-5 py-2 rounded-full border border-yellow-200 shadow-sm flex items-center gap-2">
-                                    ⏳ MENUNGGU KONFIRMASI
-                                </span>
-                            @elseif($transaction->payment_status == 'failed')
-                                <span class="bg-red-100 text-red-800 text-lg font-bold px-5 py-2 rounded-full border border-red-200 shadow-sm flex items-center gap-2">
-                                    🚫 DIBATALKAN / GAGAL
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-
-                    {{-- GRID INFORMASI UTAMA --}}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                        
-                        {{-- 1. DATA PENYEWA --}}
-                        <div class="bg-gray-50 p-6 rounded-xl border relative">
-                            <h3 class="font-bold text-lg mb-4 text-gray-800 border-b pb-2 flex items-center gap-2">
-                                👤 Data Penyewa
-                            </h3>
-                            <div class="space-y-3">
-                                <div>
-                                    <p class="text-xs text-gray-500 uppercase tracking-wide">Nama Lengkap</p>
-                                    <p class="font-bold text-gray-900 text-lg">{{ $transaction->name }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-gray-500 uppercase tracking-wide">Email</p>
-                                    <p class="font-semibold text-gray-700">{{ $transaction->email }}</p>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-gray-500 uppercase tracking-wide">Nomor WhatsApp</p>
-                                    <div class="flex items-center gap-3 mt-1">
-                                        <p class="font-mono font-bold text-gray-800 text-lg">{{ $transaction->phone_number }}</p>
-                                        
-                                        @php
-                                            $waNumber = preg_replace('/[^0-9]/', '', $transaction->phone_number);
-                                            if(substr($waNumber, 0, 1) == '0'){ $waNumber = '62' . substr($waNumber, 1); }
-                                        @endphp
-
-                                        <a href="https://wa.me/{{ $waNumber }}?text=Halo%20kak%20{{ $transaction->name }},%20admin%20Sobikos%20disini..." 
-                                           target="_blank" 
-                                           class="bg-green-100 text-green-700 px-3 py-1 rounded-md text-xs font-bold hover:bg-green-200 transition flex items-center gap-1">
-                                            Chat WA 📞
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- 2. INFO KAMAR --}}
-                        <div class="bg-gray-50 p-6 rounded-xl border">
-                            <h3 class="font-bold text-lg mb-4 text-gray-800 border-b pb-2 flex items-center gap-2">
-                                🏠 Info Kamar
-                            </h3>
-                            <div class="flex gap-4 mb-4">
-                                <img src="{{ Storage::url($transaction->boardingHouse->thumbnail) }}" class="w-24 h-24 object-cover rounded-lg border shadow-sm">
-                                <div>
-                                    <p class="font-bold text-gray-900 text-lg leading-tight">{{ $transaction->boardingHouse->name }}</p>
-                                    <p class="text-sm text-gray-500 mt-1">{{ $transaction->room->name }} ({{ $transaction->room->room_type }})</p>
-                                    <p class="text-xs text-gray-400 mt-1">📍 {{ $transaction->boardingHouse->city->name }}</p>
-                                </div>
-                            </div>
-                            <div class="space-y-2 text-sm bg-white p-3 rounded border">
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Check-in</span>
-                                    <span class="font-semibold">{{ \Carbon\Carbon::parse($transaction->start_date)->format('d M Y') }}</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Check-out</span>
-                                    <span class="font-semibold">
-                                        {{ $transaction->end_date ? \Carbon\Carbon::parse($transaction->end_date)->format('d M Y') : '-' }}
-                                    </span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Total Durasi</span>
-                                    <span class="font-semibold">{{ $transaction->duration }} Hari</span>
-                                </div>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    {{-- GRID PEMBAYARAN & BUKTI BAYAR --}}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                        
-                        {{-- 3. RINCIAN TAGIHAN --}}
-                        <div class="bg-blue-50 p-8 rounded-xl border border-blue-100">
-                            <h3 class="font-bold text-lg mb-4 text-blue-900 border-b border-blue-200 pb-2">💰 Rincian Pembayaran</h3>
-                            
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-gray-600">Total Tagihan Sewa</span>
-                                <span class="font-bold text-gray-800">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</span>
-                            </div>
-
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-gray-600">Metode Pembayaran</span>
-                                <span class="font-bold bg-white px-2 py-1 rounded border text-sm">
-                                    {{ $transaction->payment_method }}
-                                </span>
-                            </div>
-
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-gray-600">Tipe Pembayaran</span>
-                                <span class="font-bold {{ $transaction->payment_type == 'DP' ? 'text-orange-600' : 'text-green-600' }}">
-                                    {{ $transaction->payment_type == 'DP' ? 'UANG MUKA (DP)' : 'LUNAS (FULL)' }}
-                                </span>
-                            </div>
-
-                            <div class="border-t border-blue-200 my-4 border-dashed"></div>
-
-                            {{-- LOGIKA TAMPILAN DP --}}
-                            @if($transaction->payment_type == 'DP')
-                                <div class="flex justify-between items-center mb-1">
-                                    <span class="text-gray-600">Yang Sudah Dibayar (DP)</span>
-                                    <span class="font-bold text-green-600">Rp {{ number_format($transaction->total_amount - $transaction->remaining_amount, 0, ',', '.') }}</span>
-                                </div>
-                                <div class="flex justify-between items-center bg-red-100 p-3 rounded-lg border border-red-200">
-                                    <span class="font-bold text-red-800">SISA KEKURANGAN</span>
-                                    <span class="text-xl font-extrabold text-red-800">Rp {{ number_format($transaction->remaining_amount, 0, ',', '.') }}</span>
-                                </div>
-                                <p class="text-xs text-red-500 mt-2">*Admin wajib menagih sisa kekurangan saat penyewa datang.</p>
-                            @else
-                                <div class="flex justify-between items-center">
-                                    <span class="text-xl font-bold text-blue-800">Total Dibayar</span>
-                                    <span class="text-2xl font-extrabold text-blue-800">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</span>
-                                </div>
-                            @endif
-                        </div>
-
-                        {{-- 4. BUKTI PEMBAYARAN --}}
-                        <div class="bg-gray-50 p-6 rounded-xl border flex flex-col justify-center items-center text-center">
-                            <h3 class="font-bold text-lg mb-4 text-gray-800 w-full border-b pb-2 text-left">📸 Bukti Transfer</h3>
-                            
-                            @if($transaction->payment_proof)
-                                <div class="group relative">
-                                    <img src="{{ Storage::url($transaction->payment_proof) }}" class="max-h-64 rounded-lg shadow-md border hover:opacity-90 transition">
-                                    <a href="{{ Storage::url($transaction->payment_proof) }}" target="_blank" class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-50 opacity-0 group-hover:opacity-100 transition rounded-lg text-white font-bold">
-                                        🔍 Lihat Full Size
-                                    </a>
-                                </div>
-                                <p class="text-xs text-gray-500 mt-2">Klik gambar untuk memperbesar</p>
-                            @elseif($transaction->payment_method == 'CASH')
-                                <div class="p-6 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800">
-                                    <svg class="w-12 h-12 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                                    <p class="font-bold">Pembayaran Tunai (CASH)</p>
-                                    <p class="text-sm">Tidak ada bukti upload. Pastikan uang diterima saat ketemu.</p>
-                                </div>
-                            @else
-                                <div class="p-6 bg-gray-200 rounded-lg text-gray-500">
-                                    <p>Belum ada bukti pembayaran yang diupload.</p>
-                                </div>
-                            @endif
-                        </div>
-
-                    </div>
-
-                    {{-- TOMBOL AKSI (UPDATE STATUS: FINAL FIX) --}}
-                    <div class="bg-gray-50 p-6 rounded-xl border border-gray-200 shadow-inner mt-8">
-                        <h4 class="font-bold text-gray-800 mb-4 text-lg border-b pb-2">⚙️ Aksi Admin (Update Status)</h4>
-                        <div class="flex flex-col md:flex-row gap-4">
-                            
-                            {{-- 1. TOMBOL TERIMA / PELUNASAN --}}
-                            {{-- Logic: Muncul jika status bukan 'paid' ATAU (status 'paid' TAPI tipe masih 'DP') --}}
-                            @if($transaction->payment_status != 'paid' || ($transaction->payment_status == 'paid' && $transaction->payment_type == 'DP'))
-                                <form action="{{ route('transactions.update', $transaction) }}" method="POST" class="flex-1">
-                                    @csrf
-                                    @method('PUT')
-                                    <input type="hidden" name="payment_status" value="paid">
-                                    
-                                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition flex justify-center items-center gap-2 transform hover:-translate-y-1" onclick="return confirm('Yakin update status pembayaran?')">
-                                        @if($transaction->payment_type == 'DP' && $transaction->payment_status == 'paid')
-                                            💰 KONFIRMASI PELUNASAN (UBAH JADI FULL)
-                                        @else
-                                            ✅ TERIMA PEMBAYARAN
-                                        @endif
-                                    </button>
-                                </form>
-                            @endif
-
-                            {{-- 2. TOMBOL BATALKAN (Muncul selama status bukan 'failed') --}}
-                            @if($transaction->payment_status != 'failed')
-                                <form action="{{ route('transactions.update', $transaction) }}" method="POST" class="flex-1">
-                                    @csrf
-                                    @method('PUT')
-                                    <input type="hidden" name="payment_status" value="failed">
-                                    <button type="submit" class="w-full bg-white border-2 border-red-500 text-red-600 hover:bg-red-50 font-bold py-4 rounded-xl shadow-sm transition flex justify-center items-center gap-2" onclick="return confirm('Yakin ingin menolak/membatalkan? Stok kamar akan dibuka kembali.')">
-                                        🚫 BATALKAN TRANSAKSI
-                                    </button>
-                                </form>
-                            @endif
-
-                        </div>
-                    </div>
-                    
-                    <div class="mt-8 text-center pt-6">
-                        <a href="{{ route('transactions.index') }}" class="text-gray-500 font-bold hover:text-blue-600 hover:underline transition">
-                            &larr; Kembali ke Daftar Transaksi
-                        </a>
-                    </div>
-
-                </div>
+            <div>
+                @if($transaction->payment_status === 'paid' && $transaction->payment_type === 'DP' && $transaction->remaining_amount > 0)
+                    <x-ui.badge variant="warning" class="px-3 py-1">DP diterima &bull; Menunggu pelunasan</x-ui.badge>
+                @elseif($transaction->payment_status === 'paid')
+                    <x-ui.badge variant="success" class="px-3 py-1">Disetujui &bull; Lunas</x-ui.badge>
+                @elseif($transaction->payment_status === 'pending')
+                    <x-ui.badge variant="warning" class="px-3 py-1">Menunggu verifikasi</x-ui.badge>
+                @else
+                    <x-ui.badge variant="destructive" class="px-3 py-1">Dibatalkan</x-ui.badge>
+                @endif
             </div>
         </div>
+
+        {{-- Grid Informasi Penyewa & Unit Kamar --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {{-- 1. Identitas Penyewa --}}
+            <x-ui.card class="p-6 flex flex-col gap-4">
+                <div class="pb-3 border-b border-border">
+                    <h2 class="text-base font-semibold text-foreground">Data penyewa</h2>
+                </div>
+
+                <dl class="flex flex-col gap-3 text-sm">
+                    <div>
+                        <dt class="text-xs text-muted-foreground">Nama lengkap</dt>
+                        <dd class="font-medium text-foreground mt-0.5">{{ $transaction->name }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted-foreground">Alamat email</dt>
+                        <dd class="text-foreground mt-0.5">{{ $transaction->email }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted-foreground">Nomor WhatsApp</dt>
+                        <dd class="mt-1 flex flex-wrap items-center gap-3">
+                            <span class="font-mono font-medium text-foreground tabular-nums">{{ $transaction->phone_number }}</span>
+                            @php
+                                $waNumber = preg_replace('/[^0-9]/', '', (string) $transaction->phone_number);
+                                if ($waNumber && str_starts_with($waNumber, '0')) {
+                                    $waNumber = '62' . substr($waNumber, 1);
+                                }
+                            @endphp
+                            @if($waNumber)
+                                <x-ui.button
+                                    href="https://wa.me/{{ $waNumber }}?text=Halo%20{{ urlencode($transaction->name) }},%20terkait%20pesanan%20kamar%20kode%20{{ $transaction->code }}..."
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="secondary"
+                                    size="sm"
+                                >
+                                    Hubungi penyewa
+                                </x-ui.button>
+                            @endif
+                        </dd>
+                    </div>
+                </dl>
+            </x-ui.card>
+
+            {{-- 2. Unit Kamar & Periode --}}
+            <x-ui.card class="p-6 flex flex-col gap-4">
+                <div class="pb-3 border-b border-border">
+                    <h2 class="text-base font-semibold text-foreground">Unit kamar & jadwal</h2>
+                </div>
+
+                <div class="flex items-start gap-3.5">
+                    <img src="{{ Storage::url($transaction->boardingHouse->thumbnail) }}" alt="{{ $transaction->boardingHouse->name }}" class="size-16 rounded-lg object-cover border border-border shrink-0 bg-muted">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-foreground truncate">{{ $transaction->boardingHouse->name }}</p>
+                        <p class="text-xs text-muted-foreground mt-0.5">{{ $transaction->room->name }} ({{ $transaction->room->room_type }})</p>
+                        <p class="text-xs text-muted-foreground mt-0.5">{{ $transaction->boardingHouse->city->name ?? '' }}</p>
+                    </div>
+                </div>
+
+                <dl class="grid grid-cols-3 gap-3 rounded-lg border border-border bg-secondary/40 p-3.5 text-xs">
+                    <div>
+                        <dt class="text-muted-foreground">Mulai sewa</dt>
+                        <dd class="font-medium text-foreground tabular-nums mt-0.5">{{ \Carbon\Carbon::parse($transaction->start_date)->format('d M Y') }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-muted-foreground">Selesai sewa</dt>
+                        <dd class="font-medium text-foreground tabular-nums mt-0.5">{{ $transaction->end_date ? \Carbon\Carbon::parse($transaction->end_date)->format('d M Y') : '-' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-muted-foreground">Durasi</dt>
+                        <dd class="font-medium text-foreground tabular-nums mt-0.5">{{ $transaction->duration }} hari</dd>
+                    </div>
+                </dl>
+            </x-ui.card>
+        </div>
+
+        {{-- Grid Rincian Tagihan & Bukti Pembayaran --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {{-- 3. Rincian Pembayaran --}}
+            <x-ui.card class="p-6 flex flex-col gap-4">
+                <div class="pb-3 border-b border-border">
+                    <h2 class="text-base font-semibold text-foreground">Rincian pembayaran</h2>
+                </div>
+
+                @php
+                    $paidPortion = max(0, (int) $transaction->total_amount - (int) $transaction->remaining_amount);
+                @endphp
+
+                <dl class="flex flex-col gap-2.5 text-sm">
+                    <div class="flex items-center justify-between">
+                        <dt class="text-muted-foreground">Total nilai sewa</dt>
+                        <dd class="font-medium text-foreground tabular-nums">Rp {{ number_format($transaction->total_amount, 0, ',', '.') }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <dt class="text-muted-foreground">Metode pembayaran</dt>
+                        <dd><x-ui.badge variant="outline">{{ $transaction->payment_method }}</x-ui.badge></dd>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <dt class="text-muted-foreground">Skema pembayaran</dt>
+                        <dd class="font-medium text-foreground">{{ $transaction->payment_type === 'DP' ? 'Uang muka (DP 50%)' : 'Bayar penuh (100%)' }}</dd>
+                    </div>
+
+                    <div class="my-1 border-t border-border"></div>
+
+                    <div class="flex items-center justify-between">
+                        <dt class="text-muted-foreground">Nominal dibayarkan</dt>
+                        <dd class="text-base font-semibold text-foreground tabular-nums">Rp {{ number_format($paidPortion, 0, ',', '.') }}</dd>
+                    </div>
+
+                    @if($transaction->remaining_amount > 0)
+                        <div class="rounded-lg border border-amber-200 bg-amber-50/80 p-3 flex items-center justify-between text-amber-900">
+                            <dt class="text-xs font-medium">Sisa pelunasan DP</dt>
+                            <dd class="text-sm font-semibold tabular-nums">Rp {{ number_format($transaction->remaining_amount, 0, ',', '.') }}</dd>
+                        </div>
+                    @endif
+                </dl>
+            </x-ui.card>
+
+            {{-- 4. Bukti Pembayaran --}}
+            <x-ui.card class="p-6 flex flex-col gap-4">
+                <div class="pb-3 border-b border-border flex items-center justify-between gap-2">
+                    <h2 class="text-base font-semibold text-foreground">Bukti pembayaran</h2>
+                    @if($transaction->payment_proof)
+                        <a href="{{ Storage::url($transaction->payment_proof) }}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-primary hover:underline">
+                            Buka ukuran penuh &rarr;
+                        </a>
+                    @endif
+                </div>
+
+                @if($transaction->payment_proof)
+                    <a href="{{ Storage::url($transaction->payment_proof) }}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-lg border border-border bg-muted">
+                        <img src="{{ Storage::url($transaction->payment_proof) }}" alt="Bukti pembayaran {{ $transaction->code }}" class="max-h-64 w-full object-contain">
+                    </a>
+                @elseif($transaction->payment_method === 'CASH')
+                    <div class="flex-1 flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 p-6 text-center">
+                        <p class="text-sm font-medium text-foreground">Pembayaran tunai di lokasi</p>
+                        <p class="text-xs text-muted-foreground mt-1 max-w-xs">Pastikan pembayaran tunai telah diterima secara langsung sebelum menyetujui transaksi ini.</p>
+                    </div>
+                @else
+                    <div class="flex-1 flex items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 p-6 text-center text-sm text-muted-foreground">
+                        Tidak ada berkas bukti pembayaran yang diunggah.
+                    </div>
+                @endif
+            </x-ui.card>
+        </div>
+
+        {{-- Panel Tindakan Pengelola --}}
+        <x-ui.card class="p-6 flex flex-col gap-4">
+            <div>
+                <h2 class="text-base font-semibold text-foreground">Tindakan verifikasi</h2>
+                <p class="text-xs text-muted-foreground mt-0.5">Perubahan status akan otomatis menyesuaikan ketersediaan pintu kamar terkait.</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-border">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    @if($transaction->payment_status !== 'paid' || ($transaction->payment_status === 'paid' && $transaction->payment_type === 'DP'))
+                        <form action="{{ route('transactions.update', $transaction) }}" method="POST">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="payment_status" value="paid">
+                            @if($transaction->payment_type === 'DP' && $transaction->payment_status === 'paid')
+                                <input type="hidden" name="action" value="settle_dp">
+                                <x-ui.button type="submit" class="w-full sm:w-auto" onclick="return confirm('Konfirmasi bahwa sisa pelunasan DP telah diterima penuh?');">
+                                    Konfirmasi pelunasan DP
+                                </x-ui.button>
+                            @else
+                                <x-ui.button type="submit" class="w-full sm:w-auto" onclick="return confirm('Setujui pembayaran pesanan ini?');">
+                                    Terima pembayaran
+                                </x-ui.button>
+                            @endif
+                        </form>
+                    @endif
+
+                    @if($transaction->payment_status !== 'failed')
+                        <form action="{{ route('transactions.update', $transaction) }}" method="POST">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="payment_status" value="failed">
+                            <x-ui.button type="submit" variant="outline" class="w-full sm:w-auto text-destructive hover:bg-red-50" onclick="return confirm('Batalkan transaksi ini dan buka kembali ketersediaan kamar?');">
+                                Batalkan transaksi
+                            </x-ui.button>
+                        </form>
+                    @endif
+                </div>
+
+                <form action="{{ route('transactions.destroy', $transaction) }}" method="POST">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.button type="submit" variant="ghost" size="sm" class="w-full sm:w-auto text-muted-foreground hover:text-destructive" onclick="return confirm('Hapus catatan transaksi ini secara permanen?');">
+                        Hapus riwayat
+                    </x-ui.button>
+                </form>
+            </div>
+        </x-ui.card>
     </div>
 @endsection

@@ -2,25 +2,28 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Support\Str; // Import Helper String
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class City extends Model
 {
     use HasFactory;
 
-    // Kolom mana saja yang boleh diisi manual
     protected $fillable = [
         'name',
         'slug',
     ];
 
-    // Otomatis buat Slug saat nama kota diisi (Opsional tapi keren)
-    // Mutator: Setiap set Name, otomatis set Slug
-    public function setNameAttribute($value)
+    public function setNameAttribute($value): void
     {
         $this->attributes['name'] = $value;
         $this->attributes['slug'] = Str::slug($value);
+    }
+
+    public function boardingHouses(): HasMany
+    {
+        return $this->hasMany(BoardingHouse::class);
     }
 }

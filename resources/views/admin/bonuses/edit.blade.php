@@ -1,49 +1,71 @@
 @extends('layouts.admin')
 
-@section('header')
-    Edit Fasilitas
-@endsection
+@section('header', 'Ubah fasilitas kamar')
 
 @section('content')
-    <div class="py-12">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-
-                    <form method="POST" action="{{ route('bonuses.update', $bonus) }}" enctype="multipart/form-data">
-                        @csrf
-                        @method('PUT')
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Nama Fasilitas</label>
-                            <input type="text" name="name" value="{{ $bonus->name }}" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
-                        </div>
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Icon Saat Ini</label>
-                            <div class="mb-2">
-                                <img src="{{ Storage::url($bonus->image) }}" class="w-20 h-20 object-cover rounded bg-gray-100 border">
-                            </div>
-                            
-                            <label class="block text-sm font-bold mb-2 mt-4">Ganti Icon (Opsional)</label>
-                            <input type="file" name="image" class="w-full border rounded-md p-2">
-                        </div>
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Keterangan Singkat</label>
-                            <textarea name="description" rows="3" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>{{ $bonus->description }}</textarea>
-                        </div>
-
-                        <div class="flex items-center gap-4">
-                            <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition">
-                                UPDATE DATA
-                            </button>
-                            <a href="{{ route('bonuses.index') }}" class="text-gray-500 hover:text-gray-700 font-bold">Batal</a>
-                        </div>
-                    </form>
-
+    <div class="max-w-2xl">
+        <x-ui.card class="p-6 sm:p-8">
+            <div class="mb-6 pb-4 border-b border-border flex items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-foreground">Perbarui fasilitas</h2>
+                    <p class="text-xs text-muted-foreground mt-0.5">{{ $bonus->name }}</p>
                 </div>
+                <x-ui.button href="{{ route('bonuses.index') }}" variant="outline" size="sm">
+                    Kembali
+                </x-ui.button>
             </div>
-        </div>
+
+            <form method="POST" action="{{ route('bonuses.update', $bonus) }}" enctype="multipart/form-data" class="flex flex-col gap-5">
+                @csrf
+                @method('PUT')
+
+                <x-ui.field name="name" label="Nama fasilitas" for="name">
+                    <x-ui.input id="name" name="name" :value="old('name', $bonus->name)" required />
+                </x-ui.field>
+
+                <x-ui.field name="icon" label="Ikon standar" for="icon">
+                    <div class="flex items-center gap-3">
+                        <div class="size-10 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary shrink-0">
+                            <x-facility-icon :name="$bonus->icon" class="size-5" />
+                        </div>
+                        <x-ui.select id="icon" name="icon" class="flex-1">
+                            @foreach($availableIcons as $key => $label)
+                                <option value="{{ $key }}" {{ old('icon', $bonus->icon ?: 'sparkles') === $key ? 'selected' : '' }}>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </x-ui.select>
+                    </div>
+                </x-ui.field>
+
+                <x-ui.field name="image" label="Ganti gambar khusus (opsional)" for="image">
+                    @if($bonus->image && \Illuminate\Support\Facades\Storage::disk('public')->exists($bonus->image))
+                        <div class="mb-2">
+                            <img src="{{ Storage::url($bonus->image) }}" alt="{{ $bonus->name }}" class="size-12 object-contain rounded-lg bg-secondary border border-border p-1.5">
+                        </div>
+                    @endif
+                    <input
+                        id="image"
+                        type="file"
+                        name="image"
+                        accept="image/*"
+                        class="block w-full text-sm text-muted-foreground file:mr-3 file:py-2 file:px-3.5 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-secondary file:text-foreground hover:file:bg-stone-200 border border-input rounded-lg p-1.5 bg-card cursor-pointer"
+                    >
+                </x-ui.field>
+
+                <x-ui.field name="description" label="Keterangan singkat" for="description">
+                    <x-ui.textarea id="description" name="description" rows="3" required>{{ old('description', $bonus->description) }}</x-ui.textarea>
+                </x-ui.field>
+
+                <div class="flex items-center gap-3 pt-2">
+                    <x-ui.button type="submit">
+                        Simpan perubahan
+                    </x-ui.button>
+                    <x-ui.button href="{{ route('bonuses.index') }}" variant="ghost">
+                        Batal
+                    </x-ui.button>
+                </div>
+            </form>
+        </x-ui.card>
     </div>
 @endsection

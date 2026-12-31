@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class BoardingHouse extends Model
 {
-    use HasFactory; 
+    use HasFactory;
 
     protected $fillable = [
         'name',
@@ -21,10 +21,22 @@ class BoardingHouse extends Model
         'user_id',
     ];
 
-    public function setNameAttribute($value)
+    public static function generateUniqueSlug(string $name, ?int $ignoreId = null): string
     {
-        $this->attributes['name'] = $value;
-        $this->attributes['slug'] = Str::slug($value);
+        $base = Str::slug($name) ?: 'kos';
+        $slug = $base;
+        $counter = 2;
+
+        while (
+            static::where('slug', $slug)
+                ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $slug = "{$base}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
     }
 
     public function user()
@@ -46,7 +58,7 @@ class BoardingHouse extends Model
     {
         return $this->hasMany(Room::class);
     }
-    
+
     public function testimonials()
     {
         return $this->hasMany(Testimonial::class);

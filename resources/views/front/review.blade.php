@@ -1,93 +1,73 @@
 @extends('layouts.front')
 
-@section('content')
-<div class="max-w-xl mx-auto px-4 py-12">
-    
-    {{-- ALERT ERROR --}}
-    @if($errors->any())
-        <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded shadow-sm">
-            <strong class="font-bold">Whoops!</strong>
-            <span class="block sm:inline">Ada yang kurang nih.</span>
-            <ul class="list-disc list-inside text-sm mt-1">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+@section('title', (isset($existingTestimonial) ? 'Ubah Ulasan' : 'Tulis Ulasan') . ' — SobiKos')
 
-    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-        
-        {{-- HEADER: INFO KOS YANG DIREVIEW --}}
-        <div class="bg-blue-600 p-6 text-center">
-            {{-- LOGIKA JUDUL: Cek apakah ini Edit atau Baru --}}
-            <h1 class="text-2xl font-bold text-white mb-2">
-                {{ isset($existingTestimonial) ? 'Edit Ulasan' : 'Beri Ulasan' }}
+@section('content')
+    <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="mb-6">
+            <h1 class="text-2xl font-semibold tracking-tight text-foreground">
+                {{ isset($existingTestimonial) ? 'Perbarui ulasan masa sewa' : 'Tulis ulasan penghuni' }}
             </h1>
-            <p class="text-blue-100 text-sm">
-                {{ isset($existingTestimonial) ? 'Perbarui pengalamanmu ngekos di sini.' : 'Bagikan pengalamanmu ngekos di sini.' }}
+            <p class="mt-1 text-sm text-muted-foreground">
+                Bagikan penilaian jujur mengenai kenyamanan kamar dan fasilitas properti ini.
             </p>
         </div>
 
-        <div class="p-8">
-            {{-- INFO PRODUK SINGKAT --}}
-            <div class="flex items-center gap-4 mb-8 bg-gray-50 p-4 rounded-xl border border-gray-100">
-                <img src="{{ Storage::url($transaction->boardingHouse->thumbnail) }}" class="w-16 h-16 rounded-lg object-cover">
-                <div>
-                    <h3 class="font-bold text-gray-900">{{ $transaction->boardingHouse->name }}</h3>
-                    <p class="text-xs text-gray-500">{{ $transaction->room->name }}</p>
+        <x-ui.card class="p-6 sm:p-8 flex flex-col gap-6">
+            {{-- Ringkasan Properti --}}
+            <div class="flex items-center gap-4 rounded-lg border border-border bg-secondary/50 p-4">
+                <img src="{{ Storage::url($transaction->boardingHouse->thumbnail) }}" alt="{{ $transaction->boardingHouse->name }}" class="size-14 rounded-lg object-cover border border-border shrink-0">
+                <div class="min-w-0">
+                    <h2 class="text-sm font-semibold text-foreground truncate">{{ $transaction->boardingHouse->name }}</h2>
+                    <p class="text-xs text-muted-foreground truncate mt-0.5">{{ $transaction->room->name }} &bull; Kode {{ $transaction->code }}</p>
                 </div>
             </div>
 
-            {{-- FORM REVIEW --}}
-            {{-- Pastikan route ini sesuai dengan web.php (front.booking.save_review) --}}
-            <form action="{{ route('front.booking.save_review', $transaction->id) }}" method="POST">
+            <form action="{{ route('front.booking.save_review', $transaction->id) }}" method="POST" class="flex flex-col gap-6"
+                  x-data="{ rating: {{ (int) (old('rating') ?? ($existingTestimonial->rating ?? 5)) }} }">
                 @csrf
 
-                {{-- INPUT RATING (BINTANG) --}}
-                <div class="mb-6">
-                    <label class="block text-sm font-bold text-gray-700 mb-3">Rating Kepuasan (1-5)</label>
-                    <div class="flex gap-4 justify-center bg-gray-50 p-4 rounded-xl border border-dashed border-gray-300">
-                        
-                        {{-- LOGIKA RATING: 
-                             Kita cek apakah ada data lama ($existingTestimonial->rating).
-                             Jika ada, tambahkan attribute 'checked' ke input yang sesuai.
-                        --}}
+                <fieldset class="flex flex-col gap-2">
+                    <legend class="text-sm font-medium text-foreground mb-1">Tingkat kepuasan (1 sampai 5)</legend>
+                    <div class="grid grid-cols-5 gap-2">
                         @for($i = 1; $i <= 5; $i++)
-                            <label class="cursor-pointer flex flex-col items-center gap-1 hover:scale-110 transition group">
-                                <input type="radio" name="rating" value="{{ $i }}" class="w-5 h-5 text-blue-600 focus:ring-blue-500 cursor-pointer" 
-                                    {{ (old('rating') ?? ($existingTestimonial->rating ?? 0)) == $i ? 'checked' : '' }} required>
-                                <span class="text-xs {{ $i == 5 ? 'font-bold text-blue-600' : 'text-gray-500' }} group-hover:text-blue-600 transition">
-                                    {{ $i }} ⭐
-                                </span>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="rating" value="{{ $i }}" class="sr-only" x-model.number="rating" required>
+                                <div class="min-h-11 rounded-lg border px-2 py-2.5 flex flex-col items-center justify-center gap-1 transition-colors"
+                                     :class="rating >= {{ $i }} ? 'border-primary bg-accent text-accent-foreground' : 'border-input bg-card text-muted-foreground hover:bg-secondary'">
+                                    <svg class="size-4 fill-current" :class="rating >= {{ $i }} ? 'text-amber-500' : 'text-stone-300'" viewBox="0 0 20 20" aria-hidden="true">
+                                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 0 0 .95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 0 0-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 0 0-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 0 0-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 0 0 .951-.69l1.07-3.292Z" />
+                                    </svg>
+                                    <span class="text-xs font-medium tabular-nums">{{ $i }}</span>
+                                </div>
                             </label>
                         @endfor
-
                     </div>
-                </div>
+                    @error('rating')
+                        <p class="text-xs font-medium text-destructive">{{ $message }}</p>
+                    @enderror
+                </fieldset>
 
-                {{-- INPUT KOMENTAR --}}
-                <div class="mb-6">
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Ceritakan Pengalamanmu</label>
-                    {{-- LOGIKA CONTENT: Isi textarea dengan data lama jika ada --}}
-                    <textarea name="content" rows="4" 
-                              class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm"
-                              placeholder="Fasilitasnya lengkap, ibu kosnya ramah, bersih banget..." required>{{ old('content') ?? ($existingTestimonial->content ?? '') }}</textarea>
-                </div>
+                <x-ui.field name="content" label="Ulasan pengalaman menghuni" for="content" hint="Maksimal 500 karakter.">
+                    <x-ui.textarea
+                        id="content"
+                        name="content"
+                        rows="4"
+                        maxlength="500"
+                        placeholder="Tuliskan kondisi kebersihan kamar, lingkungan, dan kesesuaian fasilitas..."
+                        required
+                    >{{ old('content') ?? ($existingTestimonial->content ?? '') }}</x-ui.textarea>
+                </x-ui.field>
 
-                {{-- TOMBOL SUBMIT --}}
-                <div class="flex flex-col gap-4 mt-8">
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-600/30 transition transform hover:-translate-y-1 text-lg">
-                        {{ isset($existingTestimonial) ? 'Update Ulasan 🔄' : 'Kirim Ulasan Sekarang 🚀' }}
-                    </button>
-                    
-                    <a href="{{ route('front.my_bookings') }}" class="w-full text-center text-gray-500 font-bold py-3 hover:text-gray-700 hover:bg-gray-50 rounded-xl transition">
-                        Batal, kembali ke Riwayat
-                    </a>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                    <x-ui.button type="submit" class="flex-1">
+                        {{ isset($existingTestimonial) ? 'Simpan perubahan ulasan' : 'Kirim ulasan' }}
+                    </x-ui.button>
+                    <x-ui.button href="{{ route('front.my_bookings') }}" variant="outline">
+                        Kembali ke pesanan
+                    </x-ui.button>
                 </div>
-
             </form>
-        </div>
+        </x-ui.card>
     </div>
-</div>
 @endsection

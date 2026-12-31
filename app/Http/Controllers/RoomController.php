@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BoardingHouse;
 use App\Models\Bonus;
 use App\Models\Room;
-use App\Models\RoomImage; 
+use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,62 +15,79 @@ class RoomController extends Controller
 {
     public function index()
     {
-        // FILTER: Hanya tampilkan kamar dari kos milik user yang login
+        $user = Auth::user();
+
         $rooms = Room::with('boardingHouse')
-                    ->whereHas('boardingHouse', function($query){
-                        $query->where('user_id', Auth::id());
-                    })->latest()->get();
-        
+            ->when(! $user->isAdmin(), function ($query) use ($user) {
+                $query->whereHas('boardingHouse', fn ($q) => $q->where('user_id', $user->id));
+            })
+            ->latest()
+            ->get();
+
         return view('admin.rooms.index', compact('rooms'));
     }
 
     public function create()
     {
-        // FILTER: Hanya tampilkan daftar kos milik sendiri
-        $boardingHouses = BoardingHouse::where('user_id', Auth::id())->get();
+        $user = Auth::user();
 
-        // REVISI PENTING DI SINI! 🛠️
-        // Dulu: Bonus::all(); (Salah, bikin data double/muncul punya orang lain)
-        // Sekarang: Filter berdasarkan user_id login
-        $bonuses = Bonus::where('user_id', Auth::id())->get();
-        
+        $boardingHouses = BoardingHouse::when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->orderBy('name')
+            ->get();
+
+        $bonuses = Bonus::when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->orderBy('name')
+            ->get();
+
         return view('admin.rooms.create', compact('boardingHouses', 'bonuses'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name'              => 'required|string|max:255',
-            'boarding_house_id' => 'required|exists:boarding_houses,id',
-            'room_type'         => 'required|string',
-            'square_feet'       => 'required|numeric',
-            'capacity'          => 'required|integer',
-            'price_per_month'   => 'required|integer',
-            'is_available'      => 'required|boolean', 
+        $validated = $request->validate([
+            'name'              => ['required', 'string', 'max:255'],
+            'boarding_house_id' => ['required', 'integer', 'exists:boarding_houses,id'],
+            'room_type'         => ['required', 'string', 'max:100'],
+            'square_feet'       => ['required', 'numeric', 'min:1'],
+            'capacity'          => ['required', 'integer', 'min:1'],
+            'price_per_month'   => ['required', 'integer', 'min:1'],
+            'is_available'      => ['required', 'boolean'],
+            'bonus_ids'         => ['nullable', 'array'],
+            'bonus_ids.*'       => ['integer', 'exists:bonuses,id'],
+            'images'            => ['nullable', 'array'],
+            'images.*'          => ['image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
         ]);
 
-        // KEAMANAN: Cek apakah boarding_house_id milik user ini?
-        $boardingHouse = BoardingHouse::find($request->boarding_house_id);
-        if ($boardingHouse->user_id != Auth::id()) {
-            abort(403, 'Anda tidak berhak menambahkan kamar di kos ini.');
+        $user = Auth::user();
+        $boardingHouse = BoardingHouse::findOrFail($validated['boarding_house_id']);
+
+        if (! $user->ownsOrIsAdmin($boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak menambahkan kamar pada kos ini.');
         }
 
-        DB::transaction(function () use ($request) {
+        $allowedBonusIds = [];
+        if (! empty($validated['bonus_ids'])) {
+            $allowedBonusIds = Bonus::whereIn('id', $validated['bonus_ids'])
+                ->when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+                ->pluck('id')
+                ->all();
+        }
+
+        DB::transaction(function () use ($request, $validated, $allowedBonusIds) {
             $room = Room::create([
-                'name'              => $request->name,
-                'boarding_house_id' => $request->boarding_house_id,
-                'room_type'         => $request->room_type,
-                'square_feet'       => $request->square_feet,
-                'capacity'          => $request->capacity,
-                'price_per_month'   => $request->price_per_month,
-                'is_available'      => $request->is_available, 
+                'name'              => $validated['name'],
+                'boarding_house_id' => $validated['boarding_house_id'],
+                'room_type'         => $validated['room_type'],
+                'square_feet'       => $validated['square_feet'],
+                'capacity'          => $validated['capacity'],
+                'price_per_month'   => $validated['price_per_month'],
+                'is_available'      => $validated['is_available'],
             ]);
 
-            if ($request->has('bonus_ids')) {
-                $room->bonuses()->attach($request->bonus_ids);
+            if (! empty($allowedBonusIds)) {
+                $room->bonuses()->attach($allowedBonusIds);
             }
 
-            // Upload Foto
             if ($request->hasFile('images')) {
                 foreach ($request->file('images') as $image) {
                     $path = $image->store('rooms', 'public');
@@ -79,23 +96,26 @@ class RoomController extends Controller
             }
         });
 
-        return redirect()->route('rooms.index')->with('success', 'Kamar berhasil dibuat!');
+        return redirect()->route('rooms.index')
+            ->with('success', 'Kamar berhasil ditambahkan.');
     }
 
     public function edit(Room $room)
     {
-        // KEAMANAN: Cek apakah kamar ini milik user yang login?
-        if($room->boardingHouse->user_id != Auth::id()) {
-            abort(403);
-        }
-        
-        // FILTER: Dropdown kos hanya punya sendiri
-        $boardingHouses = BoardingHouse::where('user_id', Auth::id())->get();
+        $user = Auth::user();
 
-        // REVISI PENTING DI SINI JUGA! 🛠️
-        // Filter fasilitas biar yang muncul cuma punya sendiri
-        $bonuses = Bonus::where('user_id', Auth::id())->get();
-        
+        if (! $user->ownsOrIsAdmin($room->boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak mengubah kamar ini.');
+        }
+
+        $boardingHouses = BoardingHouse::when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->orderBy('name')
+            ->get();
+
+        $bonuses = Bonus::when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->orderBy('name')
+            ->get();
+
         $selectedBonuses = $room->bonuses->pluck('id')->toArray();
 
         return view('admin.rooms.edit', compact('room', 'boardingHouses', 'bonuses', 'selectedBonuses'));
@@ -103,41 +123,52 @@ class RoomController extends Controller
 
     public function update(Request $request, Room $room)
     {
-        // KEAMANAN: Cek kepemilikan sebelum update
-        if($room->boardingHouse->user_id != Auth::id()) {
-            abort(403);
+        $user = Auth::user();
+
+        if (! $user->ownsOrIsAdmin($room->boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak mengubah kamar ini.');
         }
 
-        $request->validate([
-            'name'              => 'required|string|max:255',
-            'boarding_house_id' => 'required|exists:boarding_houses,id',
-            'room_type'         => 'required|string',
-            'square_feet'       => 'required|numeric',
-            'capacity'          => 'required|integer',
-            'price_per_month'   => 'required|integer',
-            'is_available'      => 'required|boolean', 
+        $validated = $request->validate([
+            'name'              => ['required', 'string', 'max:255'],
+            'boarding_house_id' => ['required', 'integer', 'exists:boarding_houses,id'],
+            'room_type'         => ['required', 'string', 'max:100'],
+            'square_feet'       => ['required', 'numeric', 'min:1'],
+            'capacity'          => ['required', 'integer', 'min:1'],
+            'price_per_month'   => ['required', 'integer', 'min:1'],
+            'is_available'      => ['required', 'boolean'],
+            'bonus_ids'         => ['nullable', 'array'],
+            'bonus_ids.*'       => ['integer', 'exists:bonuses,id'],
+            'images'            => ['nullable', 'array'],
+            'images.*'          => ['image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
         ]);
 
-        // KEAMANAN: Cek pemindahan kos
-        $newBoardingHouse = BoardingHouse::find($request->boarding_house_id);
-        if ($newBoardingHouse->user_id != Auth::id()) {
-            abort(403, 'Anda tidak bisa memindahkan kamar ke kos orang lain.');
+        $newBoardingHouse = BoardingHouse::findOrFail($validated['boarding_house_id']);
+        if (! $user->ownsOrIsAdmin($newBoardingHouse->user_id)) {
+            abort(403, 'Anda tidak dapat memindahkan kamar ke kos milik pengguna lain.');
         }
 
-        DB::transaction(function () use ($request, $room) {
+        $allowedBonusIds = [];
+        if (! empty($validated['bonus_ids'])) {
+            $allowedBonusIds = Bonus::whereIn('id', $validated['bonus_ids'])
+                ->when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+                ->pluck('id')
+                ->all();
+        }
+
+        DB::transaction(function () use ($request, $room, $validated, $allowedBonusIds) {
             $room->update([
-                'name'              => $request->name,
-                'boarding_house_id' => $request->boarding_house_id,
-                'room_type'         => $request->room_type,
-                'square_feet'       => $request->square_feet,
-                'capacity'          => $request->capacity,
-                'price_per_month'   => $request->price_per_month,
-                'is_available'      => $request->is_available, 
+                'name'              => $validated['name'],
+                'boarding_house_id' => $validated['boarding_house_id'],
+                'room_type'         => $validated['room_type'],
+                'square_feet'       => $validated['square_feet'],
+                'capacity'          => $validated['capacity'],
+                'price_per_month'   => $validated['price_per_month'],
+                'is_available'      => $validated['is_available'],
             ]);
 
-            $room->bonuses()->sync($request->bonus_ids ?? []);
+            $room->bonuses()->sync($allowedBonusIds);
 
-            // Upload Foto
             if ($request->hasFile('images')) {
                 foreach ($request->file('images') as $image) {
                     $path = $image->store('rooms', 'public');
@@ -146,17 +177,34 @@ class RoomController extends Controller
             }
         });
 
-        return redirect()->route('rooms.index')->with('success', 'Data kamar berhasil diperbarui!');
+        return redirect()->route('rooms.index')
+            ->with('success', 'Data kamar berhasil diperbarui.');
     }
 
     public function destroy(Room $room)
     {
-        // KEAMANAN: Cek kepemilikan sebelum hapus
-        if($room->boardingHouse->user_id != Auth::id()) {
-            abort(403);
+        if (! Auth::user()->ownsOrIsAdmin($room->boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak menghapus kamar ini.');
+        }
+
+        $hasActiveBooking = Transaction::where('room_id', $room->id)
+            ->whereIn('payment_status', ['pending', 'paid'])
+            ->exists();
+
+        if ($hasActiveBooking) {
+            return redirect()->route('rooms.index')
+                ->with('error', 'Kamar tidak dapat dihapus karena masih memiliki transaksi aktif.');
+        }
+
+        foreach ($room->images as $img) {
+            if ($img->image) {
+                Storage::disk('public')->delete($img->image);
+            }
         }
 
         $room->delete();
-        return redirect()->route('rooms.index')->with('success', 'Kamar dihapus.');
+
+        return redirect()->route('rooms.index')
+            ->with('success', 'Kamar berhasil dihapus.');
     }
 }

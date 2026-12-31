@@ -17,17 +17,28 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_tenants_redirect_to_home_and_managers_redirect_to_dashboard(): void
     {
-        $user = User::factory()->create();
+        $tenant = User::factory()->create(['role' => 'tenant']);
 
         $response = $this->post('/login', [
-            'email' => $user->email,
+            'email' => $tenant->email,
             'password' => 'password',
         ]);
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticatedAs($tenant);
+        $response->assertRedirect(route('front.index', absolute: false));
+
+        $this->post('/logout');
+
+        $owner = User::factory()->create(['role' => 'owner']);
+        $ownerResponse = $this->post('/login', [
+            'email' => $owner->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($owner);
+        $ownerResponse->assertRedirect(route('dashboard', absolute: false));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

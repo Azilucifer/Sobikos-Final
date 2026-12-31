@@ -1,255 +1,269 @@
 @extends('layouts.front')
 
+@section('title', $boardingHouse->name . ' — SobiKos')
+
+@push('head')
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+@endpush
+
 @section('content')
+    @php
+        $totalRoomsCount = $boardingHouse->rooms->count();
+        $availableRoomsCount = $boardingHouse->rooms->where('is_available', true)->count();
+        $bonuses = $boardingHouse->rooms->pluck('bonuses')->flatten()->unique('id');
+    @endphp
 
-{{-- SECTION 1: HEADER BANNER --}}
-<div class="relative h-[50vh] bg-gray-900">
-    <img src="{{ Storage::url($boardingHouse->thumbnail) }}" class="w-full h-full object-cover opacity-60">
-    <div class="absolute inset-0 flex flex-col justify-center items-center text-white text-center px-4">
-        <h1 class="text-4xl md:text-5xl font-extrabold mb-2 tracking-tight">{{ $boardingHouse->name }}</h1>
-        <p class="text-xl bg-blue-600 px-6 py-2 rounded-full bg-opacity-90 font-semibold shadow-lg backdrop-blur-sm">
-            {{ $boardingHouse->city->name }} &bull; {{ $boardingHouse->category->name }}
-        </p>
-    </div>
-</div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        {{-- Breadcrumb --}}
+        <nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <a href="{{ route('front.index') }}" class="hover:text-foreground transition-colors">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <a href="{{ route('category.show', $boardingHouse->category->slug) }}" class="hover:text-foreground transition-colors">{{ $boardingHouse->category->name }}</a>
+            <span aria-hidden="true">/</span>
+            <span class="text-foreground font-medium truncate max-w-[240px]">{{ $boardingHouse->name }}</span>
+        </nav>
 
-{{-- SECTION 2: KONTEN UTAMA --}}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-    {{-- ALERT ERROR (Untuk menangkap pesan error dari BookingController) --}}
-    @if(session('error'))
-        <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-8 rounded shadow-sm animate-pulse" role="alert">
-            <p class="font-bold">Perhatian!</p>
-            <p>{{ session('error') }}</p>
-        </div>
-    @endif
-    
-    @if(session('success'))
-        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-8 rounded shadow-sm" role="alert">
-            <p class="font-bold">Berhasil!</p>
-            <p>{{ session('success') }}</p>
-        </div>
-    @endif
+        {{-- Pesan Status --}}
+        @if(session('error'))
+            <x-ui.alert variant="destructive" title="Tidak dapat melanjutkan" class="mb-6">
+                {{ session('error') }}
+            </x-ui.alert>
+        @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-12">
-        
-        {{-- KOLOM KIRI: INFO, FASILITAS, TESTIMONI --}}
-        <div class="lg:col-span-2 space-y-12">
-            
-            {{-- TENTANG KOS --}}
-            <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
-                <h2 class="text-2xl font-bold mb-4 text-gray-900 border-b pb-4">Tentang Kos Ini</h2>
-                <p class="text-gray-600 leading-relaxed text-lg mb-6">{{ $boardingHouse->description }}</p>
-                
-                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                    <h3 class="font-bold text-gray-900 mb-1 flex items-center gap-2">
-                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                        Alamat Lengkap:
-                    </h3>
-                    <p class="text-gray-600 ml-7">{{ $boardingHouse->address }}</p>
-                </div>
-            </div>
+        @if(session('success'))
+            <x-ui.alert variant="success" title="Berhasil disimpan" class="mb-6">
+                {{ session('success') }}
+            </x-ui.alert>
+        @endif
 
-            {{-- PETA LOKASI KOS (TUGAS 1 - LEAFLET MINI MAP) --}}
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="p-6 pb-4">
-                    <h2 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
-                        Lokasi di Peta
-                    </h2>
-                    <p class="text-gray-500 text-sm mt-1">Lokasi otomatis berdasarkan alamat kos</p>
-                </div>
-                <div id="detailMap" style="height: 350px; width: 100%;"></div>
-                <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
-                    <span id="mapStatus" class="text-xs text-gray-400 flex items-center gap-1.5">
-                        <span class="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></span>
-                        Mencari lokasi...
-                    </span>
-                    <a href="{{ route('front.map') }}" class="text-xs text-blue-600 hover:text-blue-800 font-medium transition flex items-center gap-1">
-                        Buka Peta Lengkap
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                    </a>
-                </div>
-            </div>
-
-            {{-- Leaflet CSS & JS untuk Detail Map --}}
-            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-                integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-                integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-            <script>
-                document.addEventListener('DOMContentLoaded', function() {
-                    // Inisialisasi peta mini di halaman detail
-                    const detailMap = L.map('detailMap').setView([-2.5, 118.0], 5);
-                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                        maxZoom: 19,
-                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    }).addTo(detailMap);
-
-                    // Auto-geocoding alamat kos via Nominatim API
-                    const address = @json($boardingHouse->address . ', ' . $boardingHouse->city->name . ', Indonesia');
-                    const url = `https://nominatim.openstreetmap.org/search?` + new URLSearchParams({
-                        q: address,
-                        format: 'json',
-                        limit: 1,
-                        countrycodes: 'id'
-                    });
-
-                    fetch(url, {
-                        headers: { 'User-Agent': 'SobiKos/1.0' }
-                    })
-                    .then(res => res.json())
-                    .then(data => {
-                        const statusEl = document.getElementById('mapStatus');
-                        if (data.length > 0) {
-                            const lat = parseFloat(data[0].lat);
-                            const lon = parseFloat(data[0].lon);
-                            detailMap.setView([lat, lon], 16);
-                            L.marker([lat, lon]).addTo(detailMap)
-                                .bindPopup(`<b>{{ $boardingHouse->name }}</b><br>{{ $boardingHouse->address }}`)
-                                .openPopup();
-                            statusEl.innerHTML = '<span class="w-2 h-2 bg-green-500 rounded-full"></span> Lokasi ditemukan';
-                        } else {
-                            statusEl.innerHTML = '<span class="w-2 h-2 bg-red-400 rounded-full"></span> Lokasi tidak ditemukan di peta';
-                        }
-                    })
-                    .catch(() => {
-                        document.getElementById('mapStatus').innerHTML =
-                            '<span class="w-2 h-2 bg-red-400 rounded-full"></span> Gagal memuat peta';
-                    });
-                });
-            </script>
-
-            {{-- FASILITAS UNGGULAN --}}
-            <div>
-                <h2 class="text-2xl font-bold mb-6 text-gray-900">Fasilitas Unggulan</h2>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    @php
-                        // Logika: Ambil semua kamar -> Ambil bonusnya -> Ratakan listnya -> Hapus duplikat
-                        $bonuses = $boardingHouse->rooms->pluck('bonuses')->flatten()->unique('id');
-                    @endphp
-
-                    @forelse($bonuses as $bonus)
-                    <div class="bg-white p-4 rounded-xl border border-gray-100 flex items-center space-x-3 shadow-sm hover:shadow-md transition group">
-                        <img src="{{ Storage::url($bonus->image) }}" class="w-10 h-10 object-contain group-hover:scale-110 transition duration-300">
-                        <div>
-                            <h4 class="font-bold text-gray-900 text-sm">{{ $bonus->name }}</h4>
-                            <p class="text-xs text-gray-500">{{ Str::limit($bonus->description, 20) }}</p>
-                        </div>
+        {{-- Header Properti --}}
+        <div class="mb-8 flex flex-col gap-5">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                        <x-ui.badge variant="secondary">{{ $boardingHouse->category->name }}</x-ui.badge>
+                        <x-ui.badge variant="outline">{{ $boardingHouse->city->name }}</x-ui.badge>
+                        <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums ml-1">
+                            <span class="size-1.5 rounded-full {{ $availableRoomsCount > 0 ? 'bg-emerald-600' : 'bg-stone-400' }}" aria-hidden="true"></span>
+                            Tersedia {{ $availableRoomsCount }} dari {{ $totalRoomsCount }} kamar
+                        </span>
                     </div>
-                    @empty
-                    <div class="col-span-3 text-gray-400 italic">Belum ada data fasilitas.</div>
-                    @endforelse
+                    <h1 class="text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.022em] text-foreground">{{ $boardingHouse->name }}</h1>
+                    <p class="mt-1.5 text-sm text-muted-foreground flex items-start gap-1.5">
+                        <svg class="size-4 shrink-0 mt-0.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                        </svg>
+                        <span>{{ $boardingHouse->address }}, {{ $boardingHouse->city->name }}</span>
+                    </p>
                 </div>
             </div>
 
-            {{-- REVIEW PENGHUNI (UPDATED LOGIC) --}}
-            @if($boardingHouse->testimonials->count() > 0)
-            <div>
-                <h2 class="text-2xl font-bold mb-6 text-gray-900 flex items-center gap-2">
-                    Review Penghuni 
-                    <span class="text-sm font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-full">{{ $boardingHouse->testimonials->count() }}</span>
-                </h2>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    @foreach($boardingHouse->testimonials as $testi)
-                    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-start space-x-4 hover:shadow-md transition">
-                        
-                        {{-- FOTO PROFIL (LOGIKA FIX: CEK USER AVATAR) --}}
-                        <div class="flex-shrink-0">
-                            @if($testi->user && $testi->user->avatar)
-                                <img src="{{ Storage::url($testi->user->avatar) }}" 
-                                     class="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
-                                     alt="{{ $testi->user->name }}">
-                            @else
-                                <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold border-2 border-white shadow-sm text-lg">
-                                    {{ substr($testi->user->name ?? 'U', 0, 1) }}
+            <div class="aspect-[16/9] md:aspect-[21/9] w-full overflow-hidden rounded-xl border border-border bg-muted">
+                <img src="{{ Storage::url($boardingHouse->thumbnail) }}" alt="{{ $boardingHouse->name }}" class="size-full object-cover">
+            </div>
+        </div>
+
+        {{-- Grid Utama --}}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {{-- Kolom Kiri: Informasi, Fasilitas, Peta, Ulasan --}}
+            <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-8">
+                {{-- Deskripsi --}}
+                <x-ui.card class="p-6">
+                    <h2 class="text-lg font-semibold text-foreground mb-3">Deskripsi hunian</h2>
+                    <p class="text-sm sm:text-base text-muted-foreground leading-relaxed whitespace-pre-line max-w-prose">{{ $boardingHouse->description }}</p>
+                </x-ui.card>
+
+                {{-- Fasilitas --}}
+                <x-ui.card class="p-6">
+                    <div class="flex items-baseline justify-between gap-2 mb-4">
+                        <h2 class="text-lg font-semibold text-foreground">Fasilitas kamar & properti</h2>
+                        <span class="text-xs text-muted-foreground tabular-nums">{{ $bonuses->count() }} fasilitas</span>
+                    </div>
+
+                    @if($bonuses->count() > 0)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            @foreach($bonuses as $bonus)
+                                <div class="flex items-start gap-3 rounded-lg border border-border bg-background p-3.5">
+                                    <div class="size-9 rounded-lg bg-card border border-border flex items-center justify-center text-primary shrink-0">
+                                        @if($bonus->image && \Illuminate\Support\Facades\Storage::disk('public')->exists($bonus->image))
+                                            <img src="{{ Storage::url($bonus->image) }}" alt="{{ $bonus->name }}" class="size-5 object-contain">
+                                        @else
+                                            <x-facility-icon :name="$bonus->icon" class="size-4 text-primary" />
+                                        @endif
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-medium text-foreground truncate">{{ $bonus->name }}</h3>
+                                        <p class="text-xs text-muted-foreground line-clamp-2 mt-0.5">{{ $bonus->description }}</p>
+                                    </div>
                                 </div>
-                            @endif
+                            @endforeach
                         </div>
+                    @else
+                        <p class="text-sm text-muted-foreground">Belum ada rincian fasilitas tambahan yang dicatat.</p>
+                    @endif
+                </x-ui.card>
 
-                        {{-- KONTEN TESTIMONI --}}
-                        <div class="flex-1">
-                            <div class="flex justify-between items-start mb-1">
-                                <h4 class="font-bold text-gray-900 text-sm">{{ $testi->user->name ?? 'Pengguna' }}</h4>
-                                <span class="text-xs text-gray-400">{{ $testi->created_at->diffForHumans() }}</span>
-                            </div>
-                            
-                            <div class="flex text-yellow-400 text-xs mb-2">
-                                @for($i = 0; $i < $testi->rating; $i++)
-                                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                                @endfor
-                            </div>
-                            
-                            <p class="text-gray-600 text-sm italic leading-relaxed">"{{ $testi->content }}"</p>
+                {{-- Lokasi di Peta --}}
+                <x-ui.card class="overflow-hidden">
+                    <div class="p-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-lg font-semibold text-foreground">Titik lokasi properti</h2>
+                            <p class="text-xs text-muted-foreground mt-0.5">{{ $boardingHouse->address }}, {{ $boardingHouse->city->name }}</p>
                         </div>
+                        <a href="{{ route('front.map', ['city' => $boardingHouse->city->slug]) }}" class="text-xs font-medium text-primary hover:underline">
+                            Buka peta kota {{ $boardingHouse->city->name }}
+                        </a>
                     </div>
-                    @endforeach
-                </div>
+
+                    <div id="detailMap" class="h-[320px] w-full border-t border-b border-border z-0"></div>
+
+                    <div class="px-6 py-3 bg-secondary/50 flex items-center justify-between text-xs text-muted-foreground">
+                        <span id="mapStatus" class="inline-flex items-center gap-2">
+                            <span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+                            Memuat titik koordinat alamat...
+                        </span>
+                        <span>OpenStreetMap</span>
+                    </div>
+                </x-ui.card>
+
+                {{-- Ulasan Penghuni --}}
+                <x-ui.card class="p-6">
+                    <div class="flex items-baseline justify-between gap-2 mb-4">
+                        <h2 class="text-lg font-semibold text-foreground">Ulasan penghuni</h2>
+                        <span class="text-xs text-muted-foreground tabular-nums">{{ $boardingHouse->testimonials->count() }} ulasan</span>
+                    </div>
+
+                    @if($boardingHouse->testimonials->count() > 0)
+                        <div class="flex flex-col gap-4">
+                            @foreach($boardingHouse->testimonials as $testi)
+                                <div class="rounded-lg border border-border bg-background p-4 flex items-start gap-3.5">
+                                    <x-ui.avatar
+                                        size="sm"
+                                        :name="$testi->user->name ?? 'Penghuni'"
+                                        :src="$testi->user && $testi->user->avatar ? Storage::url($testi->user->avatar) : null"
+                                    />
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <p class="text-sm font-medium text-foreground">{{ $testi->user->name ?? 'Penghuni' }}</p>
+                                            <span class="text-xs text-muted-foreground">{{ $testi->created_at->format('d M Y') }}</span>
+                                        </div>
+                                        <div class="inline-flex items-center gap-0.5 mt-1 mb-2" aria-label="Rating {{ $testi->rating }} dari 5">
+                                            @for($i = 1; $i <= 5; $i++)
+                                                <svg class="size-3.5 {{ $i <= $testi->rating ? 'fill-current text-amber-500' : 'fill-current text-stone-200' }}" viewBox="0 0 20 20" aria-hidden="true">
+                                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 0 0 .95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 0 0-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 0 0-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 0 0-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 0 0 .951-.69l1.07-3.292Z" />
+                                                </svg>
+                                            @endfor
+                                        </div>
+                                        <p class="font-serif italic text-[15px] text-foreground/85 leading-relaxed">&ldquo;{{ $testi->content }}&rdquo;</p>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="text-sm text-muted-foreground">Belum ada ulasan penghuni pada kos ini.</p>
+                    @endif
+                </x-ui.card>
             </div>
-            @endif
 
-        </div>
-
-        {{-- KOLOM KANAN: PILIH KAMAR (STICKY) --}}
-        <div class="lg:col-span-1">
-            <div class="bg-white p-6 rounded-2xl shadow-lg border border-blue-50 sticky top-24">
-                <div class="border-b border-gray-100 pb-4 mb-4">
-                    <h3 class="text-xl font-bold text-gray-900">Pilih Kamar</h3>
-                    <p class="text-gray-500 text-sm">Tersedia {{ $boardingHouse->rooms->where('is_available', true)->count() }} kamar kosong</p>
-                </div>
-
-                <div class="space-y-4 max-h-[600px] overflow-y-auto pr-1 custom-scrollbar">
-                    @forelse($boardingHouse->rooms as $room)
-                    <div class="border rounded-xl p-4 transition duration-200 relative group 
-                        {{ $room->is_available 
-                            ? 'hover:border-blue-500 hover:shadow-md bg-white border-gray-200' 
-                            : 'opacity-70 bg-gray-50 border-gray-100 cursor-not-allowed' 
-                        }}">
-                        
-                        <div class="flex justify-between items-start mb-3">
-                            <div>
-                                <h4 class="font-bold text-lg text-gray-900 group-hover:text-blue-700 transition">{{ $room->name }}</h4>
-                                <p class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-md inline-block mt-1">
-                                    {{ $room->room_type }} • {{ $room->square_feet }} m²
-                                </p>
-                            </div>
-                            <div class="text-right">
-                                <p class="font-bold text-blue-600 text-lg">Rp {{ number_format($room->price_per_month / 1000, 0) }}k</p>
-                                <p class="text-[10px] text-gray-400 uppercase tracking-wide">per bulan</p>
-                            </div>
-                        </div>
-
-                        {{-- LOGIKA TOMBOL BOOKING --}}
-                        <div class="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
-                            @if($room->is_available)
-                                <span class="flex items-center text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full border border-green-100">
-                                    <span class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
-                                    Tersedia
-                                </span>
-                                <a href="{{ route('front.booking', [$boardingHouse->slug, $room->id]) }}" 
-                                   class="bg-blue-600 text-white text-sm font-bold px-5 py-2 rounded-lg hover:bg-blue-700 transition shadow-sm hover:shadow-lg transform hover:-translate-y-0.5">
-                                    Pesan Sekarang
-                                </a>
-                            @else
-                                <span class="flex items-center text-xs font-bold text-red-500 bg-red-50 px-2 py-1 rounded-full border border-red-100">
-                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                                    Penuh / Booked
-                                </span>
-                                <button disabled class="bg-gray-200 text-gray-400 text-sm font-bold px-4 py-2 rounded-lg cursor-not-allowed">
-                                    Tidak Tersedia
-                                </button>
-                            @endif
+            {{-- Kolom Kanan: Pilih Kamar --}}
+            <div class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">
+                <x-ui.card class="p-6">
+                    <div class="pb-4 mb-4 border-b border-border flex items-baseline justify-between gap-2">
+                        <div>
+                            <h2 class="text-lg font-semibold text-foreground">Pilih unit kamar</h2>
+                            <p class="text-xs text-muted-foreground mt-0.5 tabular-nums">
+                                {{ $availableRoomsCount }} kamar kosong dari {{ $totalRoomsCount }} pintu
+                            </p>
                         </div>
                     </div>
-                    @empty
-                    <div class="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-300">
-                        <p class="text-gray-500 text-sm">Belum ada kamar yang didaftarkan.</p>
+
+                    <div class="flex flex-col gap-3 max-h-[560px] overflow-y-auto pr-0.5">
+                        @forelse($boardingHouse->rooms as $room)
+                            <div class="rounded-lg border p-4 flex flex-col gap-3 {{ $room->is_available ? 'border-border bg-card' : 'border-border/70 bg-secondary/50 opacity-80' }}">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-semibold text-foreground truncate">{{ $room->name }}</h3>
+                                        <p class="text-xs text-muted-foreground mt-0.5 tabular-nums">
+                                            {{ $room->room_type }} &bull; {{ $room->square_feet }} m&sup2; &bull; Maks. {{ $room->capacity }} orang
+                                        </p>
+                                    </div>
+                                    @if($room->is_available)
+                                        <x-ui.badge variant="success">Tersedia</x-ui.badge>
+                                    @else
+                                        <x-ui.badge variant="secondary">Terisi</x-ui.badge>
+                                    @endif
+                                </div>
+
+                                <div class="pt-3 border-t border-border flex items-center justify-between gap-3">
+                                    <div>
+                                        <p class="text-sm font-semibold text-foreground tabular-nums">
+                                            Rp {{ number_format($room->price_per_month, 0, ',', '.') }}
+                                        </p>
+                                        <p class="text-xs text-muted-foreground">per bulan</p>
+                                    </div>
+
+                                    @if($room->is_available)
+                                        <x-ui.button href="{{ route('front.booking', [$boardingHouse->slug, $room->id]) }}" size="sm">
+                                            Pesan kamar
+                                        </x-ui.button>
+                                    @else
+                                        <x-ui.button type="button" variant="secondary" size="sm" disabled>
+                                            Kamar terisi
+                                        </x-ui.button>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <p class="text-sm text-muted-foreground text-center py-6">Belum ada unit kamar yang didaftarkan.</p>
+                        @endforelse
                     </div>
-                    @endforelse
-                </div>
+                </x-ui.card>
             </div>
         </div>
-
     </div>
-</div>
 @endsection
+
+@push('scripts')
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const detailMap = L.map('detailMap').setView([-2.5, 118.0], 5);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(detailMap);
+
+            const address = @json($boardingHouse->address . ', ' . $boardingHouse->city->name . ', Indonesia');
+            const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
+                q: address,
+                format: 'json',
+                limit: 1,
+                countrycodes: 'id'
+            });
+
+            fetch(url, { headers: { 'Accept': 'application/json', 'User-Agent': 'SobiKos/1.0' } })
+                .then(res => res.json())
+                .then(data => {
+                    const statusEl = document.getElementById('mapStatus');
+                    if (data.length > 0) {
+                        const lat = parseFloat(data[0].lat);
+                        const lon = parseFloat(data[0].lon);
+                        detailMap.setView([lat, lon], 16);
+                        L.marker([lat, lon]).addTo(detailMap)
+                            .bindPopup(@json($boardingHouse->name . ' — ' . $boardingHouse->address))
+                            .openPopup();
+                        statusEl.innerHTML = '<span class="size-2 rounded-full bg-emerald-600" aria-hidden="true"></span> Titik koordinat alamat ditampilkan';
+                    } else {
+                        statusEl.innerHTML = '<span class="size-2 rounded-full bg-stone-400" aria-hidden="true"></span> Titik spesifik jalan belum terindeks di peta publik';
+                    }
+                })
+                .catch(() => {
+                    document.getElementById('mapStatus').innerHTML =
+                        '<span class="size-2 rounded-full bg-red-600" aria-hidden="true"></span> Gagal memuat layanan peta';
+                });
+        });
+    </script>
+@endpush

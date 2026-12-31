@@ -1,0 +1,23 @@
+@props([
+    'disabled' => false,
+    'invalid' => null,
+])
+
+@php
+    $name = $attributes->get('name');
+    $errorKey = $name ? rtrim(str_replace(['[', ']'], ['.', ''], $name), '.') : null;
+    $isInvalid = $invalid ?? ($errorKey && $errors->has($errorKey));
+
+    $base = 'block w-full min-h-11 sm:min-h-10 rounded-lg border bg-card pl-3.5 pr-9 py-2 text-sm text-foreground transition-colors duration-150 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60';
+    $state = $isInvalid
+        ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+        : 'border-input focus:border-primary focus:ring-ring/20';
+@endphp
+
+<select
+    @disabled($disabled)
+    @if($isInvalid) aria-invalid="true" @endif
+    {{ $attributes->merge(['class' => $base . ' ' . $state]) }}
+>
+    {{ $slot }}
+</select>

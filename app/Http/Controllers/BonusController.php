@@ -4,96 +4,111 @@ namespace App\Http\Controllers;
 
 use App\Models\Bonus;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Auth; // <--- WAJIB DITAMBAHKAN
+use Illuminate\Validation\Rule;
 
 class BonusController extends Controller
 {
     public function index()
     {
-        // REVISI ACCESS RIGHT ✅
-        // Ganti ::all() jadi filter berdasarkan user_id
-        $bonuses = Bonus::where('user_id', Auth::id())->get();
-        
+        $user = Auth::user();
+
+        $bonuses = Bonus::when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->latest()
+            ->get();
+
         return view('admin.bonuses.index', compact('bonuses'));
     }
 
     public function create()
     {
-        return view('admin.bonuses.create');
+        $availableIcons = Bonus::availableIcons();
+
+        return view('admin.bonuses.create', compact('availableIcons'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'image' => 'required|image|mimes:jpeg,png,jpg,svg|max:2048',
-            'description' => 'required|string',
+        $validated = $request->validate([
+            'name'        => ['required', 'string', 'max:255'],
+            'icon'        => ['nullable', 'string', Rule::in(array_keys(Bonus::availableIcons()))],
+            'image'       => ['nullable', 'image', 'mimes:jpeg,png,jpg,svg,webp', 'max:2048'],
+            'description' => ['required', 'string'],
         ]);
 
-        $data = $request->all();
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('bonuses', 'public')
+            : null;
 
-        // REVISI: Set Pemilik Fasilitas ke User yang Login
-        $data['user_id'] = Auth::id(); 
+        Bonus::create([
+            'user_id'     => Auth::id(),
+            'name'        => $validated['name'],
+            'icon'        => $validated['icon'] ?? Bonus::resolveDefaultIcon($validated['name']),
+            'image'       => $imagePath,
+            'description' => $validated['description'],
+        ]);
 
-        // Upload Gambar
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('bonuses', 'public');
-        }
-
-        Bonus::create($data);
-
-        return redirect()->route('bonuses.index');
+        return redirect()->route('bonuses.index')
+            ->with('success', 'Fasilitas kamar berhasil ditambahkan.');
     }
 
     public function edit(Bonus $bonus)
     {
-        // KEAMANAN: Cek kepemilikan
-        if ($bonus->user_id != Auth::id()) {
+        if (! Auth::user()->ownsOrIsAdmin($bonus->user_id)) {
             abort(403, 'Fasilitas ini bukan milik Anda.');
         }
 
-        return view('admin.bonuses.edit', compact('bonus'));
+        $availableIcons = Bonus::availableIcons();
+
+        return view('admin.bonuses.edit', compact('bonus', 'availableIcons'));
     }
 
     public function update(Request $request, Bonus $bonus)
     {
-        // KEAMANAN: Cek kepemilikan
-        if ($bonus->user_id != Auth::id()) {
-            abort(403);
+        if (! Auth::user()->ownsOrIsAdmin($bonus->user_id)) {
+            abort(403, 'Fasilitas ini bukan milik Anda.');
         }
 
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'required|string',
+        $validated = $request->validate([
+            'name'        => ['required', 'string', 'max:255'],
+            'icon'        => ['nullable', 'string', Rule::in(array_keys(Bonus::availableIcons()))],
+            'image'       => ['nullable', 'image', 'mimes:jpeg,png,jpg,svg,webp', 'max:2048'],
+            'description' => ['required', 'string'],
         ]);
 
-        $data = $request->all();
+        $payload = [
+            'name'        => $validated['name'],
+            'icon'        => $validated['icon'] ?? ($bonus->icon ?: Bonus::resolveDefaultIcon($validated['name'])),
+            'description' => $validated['description'],
+        ];
 
-        // Cek ganti gambar
         if ($request->hasFile('image')) {
             if ($bonus->image) {
                 Storage::disk('public')->delete($bonus->image);
             }
-            $data['image'] = $request->file('image')->store('bonuses', 'public');
+            $payload['image'] = $request->file('image')->store('bonuses', 'public');
         }
 
-        $bonus->update($data);
+        $bonus->update($payload);
 
-        return redirect()->route('bonuses.index');
+        return redirect()->route('bonuses.index')
+            ->with('success', 'Fasilitas kamar berhasil diperbarui.');
     }
 
     public function destroy(Bonus $bonus)
     {
-        // KEAMANAN: Cek kepemilikan
-        if ($bonus->user_id != Auth::id()) {
-            abort(403);
+        if (! Auth::user()->ownsOrIsAdmin($bonus->user_id)) {
+            abort(403, 'Fasilitas ini bukan milik Anda.');
         }
 
         if ($bonus->image) {
             Storage::disk('public')->delete($bonus->image);
         }
+
         $bonus->delete();
-        return redirect()->route('bonuses.index');
+
+        return redirect()->route('bonuses.index')
+            ->with('success', 'Fasilitas kamar berhasil dihapus.');
     }
 }

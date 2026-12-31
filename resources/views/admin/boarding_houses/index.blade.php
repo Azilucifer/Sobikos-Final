@@ -1,95 +1,76 @@
 @extends('layouts.admin')
 
-@section('header')
-    Manage Boarding Houses
-@endsection
+@section('header', 'Properti kos')
 
 @section('content')
-<div class="py-12">
-    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-        
-        <div class="mb-6 flex justify-between items-center">
-            <a href="{{ route('boarding-houses.create') }}" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg transition transform hover:-translate-y-1">
-                + Add New Kos
-            </a>
-            
-            @if(session('success'))
-                <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow-sm">
-                    <p class="font-bold">Success</p>
-                    <p>{{ session('success') }}</p>
-                </div>
-            @endif
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="text-base font-semibold text-foreground">Daftar properti kos</h2>
+            <p class="text-sm text-muted-foreground">Kelola informasi gedung kos, lokasi kota, dan kategori hunian Anda.</p>
         </div>
-
-        <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100">
-            <div class="p-6 text-gray-900">
-                
-                <div class="relative overflow-x-auto">
-                    <table class="w-full text-sm text-left text-gray-500">
-                        <thead class="text-xs text-gray-700 uppercase bg-blue-50">
-                            <tr>
-                                <th scope="col" class="px-6 py-4 rounded-tl-xl">Thumbnail</th>
-                                <th scope="col" class="px-6 py-4">Name</th>
-                                <th scope="col" class="px-6 py-4">City</th>
-                                <th scope="col" class="px-6 py-4">Category</th>
-                                <th scope="col" class="px-6 py-4 rounded-tr-xl text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($boardingHouses as $kos)
-                            <tr class="bg-white border-b hover:bg-gray-50 transition">
-                                <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
-                                    <img src="{{ Storage::url($kos->thumbnail) }}" class="w-20 h-14 object-cover rounded-lg shadow-sm border border-gray-200">
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="font-bold text-gray-900 text-base">{{ $kos->name }}</div>
-                                    <div class="text-xs text-gray-400 mt-1">{{ Str::limit($kos->address, 30) }}</div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    {{ $kos->city->name }}
-                                </td>
-                                <td class="px-6 py-4">
-                                    <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded">
-                                        {{ $kos->category->name }}
-                                    </span>
-                                </td>
-                                {{-- DATA PRICE SUDAH DIHAPUS --}}
-                                <td class="px-6 py-4 text-center">
-                                    <div class="flex justify-center items-center gap-2">
-                                        <a href="{{ route('boarding-houses.edit', $kos) }}" class="text-blue-600 hover:text-blue-900 font-bold transition">
-                                            Edit
-                                        </a>
-                                        <form action="{{ route('boarding-houses.destroy', $kos) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus kos ini? Semua kamar di dalamnya juga akan terhapus!');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-red-600 hover:text-red-900 font-bold transition ml-2">
-                                                Delete
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                {{-- Colspan jadi 5 karena kolom price hilang --}}
-                                <td colspan="5" class="px-6 py-8 text-center text-gray-500 italic bg-gray-50 rounded-b-xl">
-                                    Belum ada data kos. Silakan tambah baru!
-                                </td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                {{-- Pagination jika diperlukan --}}
-                @if(method_exists($boardingHouses, 'links'))
-                    <div class="mt-4">
-                        {{ $boardingHouses->links() }}
-                    </div>
-                @endif
-
-            </div>
-        </div>
+        <x-ui.button href="{{ route('boarding-houses.create') }}">
+            Tambah kos
+        </x-ui.button>
     </div>
-</div>
+
+    @if($boardingHouses->count() > 0)
+        <x-ui.table>
+            <thead class="bg-muted/60 border-b border-border text-xs text-muted-foreground">
+                <tr>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Properti</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Kota</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Kategori</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Jumlah kamar</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+                @foreach($boardingHouses as $kos)
+                    <tr class="hover:bg-secondary/40 transition-colors">
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3.5">
+                                <img src="{{ Storage::url($kos->thumbnail) }}" alt="{{ $kos->name }}" class="w-16 h-12 rounded-lg object-cover border border-border shrink-0 bg-muted">
+                                <div class="min-w-0">
+                                    <p class="font-medium text-foreground truncate">{{ $kos->name }}</p>
+                                    <p class="text-xs text-muted-foreground truncate max-w-xs mt-0.5">{{ $kos->address }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-muted-foreground whitespace-nowrap">
+                            {{ $kos->city->name }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <x-ui.badge variant="secondary">{{ $kos->category->name }}</x-ui.badge>
+                        </td>
+                        <td class="px-6 py-4 text-muted-foreground tabular-nums whitespace-nowrap">
+                            {{ $kos->rooms_count ?? $kos->rooms()->count() }} pintu
+                        </td>
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2">
+                                <x-ui.button href="{{ route('boarding-houses.edit', $kos) }}" variant="outline" size="sm">
+                                    Ubah
+                                </x-ui.button>
+                                <form action="{{ route('boarding-houses.destroy', $kos) }}" method="POST" onsubmit="return confirm('Hapus properti kos ini beserta seluruh kamarnya?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.button type="submit" variant="ghost" size="sm" class="text-destructive hover:text-destructive hover:bg-red-50">
+                                        Hapus
+                                    </x-ui.button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </x-ui.table>
+    @else
+        <x-ui.empty
+            title="Belum ada properti kos"
+            description="Tambahkan properti kos pertama Anda sebelum mendaftarkan unit kamar."
+        >
+            <x-ui.button href="{{ route('boarding-houses.create') }}">
+                Tambah kos pertama
+            </x-ui.button>
+        </x-ui.empty>
+    @endif
 @endsection

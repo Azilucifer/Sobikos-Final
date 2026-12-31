@@ -5,57 +5,124 @@ namespace App\Http\Controllers;
 use App\Models\BoardingHouse;
 use App\Models\Category;
 use App\Models\City;
-use App\Models\Testimonial; 
+use App\Models\Testimonial;
 use Illuminate\Http\Request;
 
 class FrontController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $cities = City::all();
-        $categories = Category::all();
-        
-        // Ambil data kos, lengkap dengan kota, kategori, dan kamar
-        $boardingHouses = BoardingHouse::with(['city', 'category', 'rooms'])
-                            ->latest()
-                            ->get();
+        $cities = City::orderBy('name')->get();
+        $categories = Category::orderBy('name')->get();
+
+        $search = trim((string) $request->query('q', ''));
+        $cityFilter = $request->query('city');
+        $categoryFilter = $request->query('category');
+        $sort = (string) $request->query('sort', 'latest');
+
+        $query = BoardingHouse::with(['city', 'category', 'rooms'])
+            ->withCount([
+                'rooms',
+                'rooms as available_rooms_count' => fn ($q) => $q->where('is_available', true),
+            ])
+            ->withMin('rooms', 'price_per_month');
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('name', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhereHas('city', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        if ($cityFilter) {
+            $query->whereHas('city', fn ($cq) => is_numeric($cityFilter)
+                ? $cq->where('id', (int) $cityFilter)
+                : $cq->where('slug', $cityFilter));
+        }
+
+        if ($categoryFilter) {
+            $query->whereHas('category', fn ($catQ) => is_numeric($categoryFilter)
+                ? $catQ->where('id', (int) $categoryFilter)
+                : $catQ->where('slug', $categoryFilter));
+        }
+
+        match ($sort) {
+            'price_asc'  => $query->orderByRaw('COALESCE(rooms_min_price_per_month, 999999999) ASC'),
+            'price_desc' => $query->orderByRaw('COALESCE(rooms_min_price_per_month, 0) DESC'),
+            'available'  => $query->orderByDesc('available_rooms_count')->latest(),
+            default      => $query->latest(),
+        };
+
+        $boardingHouses = $query->paginate(9)->withQueryString();
 
         $testimonials = Testimonial::with(['boardingHouse', 'user'])
-                            ->latest()
-                            ->take(5) 
-                            ->get();
+            ->latest()
+            ->take(4)
+            ->get();
 
-        return view('front.index', compact('cities', 'categories', 'boardingHouses', 'testimonials'));
+        $totalProperties = BoardingHouse::count();
+        $totalCities = City::count();
+
+        return view('front.index', compact(
+            'cities',
+            'categories',
+            'boardingHouses',
+            'testimonials',
+            'totalProperties',
+            'totalCities',
+            'search',
+            'cityFilter',
+            'categoryFilter',
+            'sort'
+        ));
     }
 
     public function details($slug)
     {
         $boardingHouse = BoardingHouse::where('slug', $slug)
-                            ->with(['rooms.bonuses', 'category', 'city', 'testimonials.user']) 
-                            ->firstOrFail();
+            ->with(['rooms.bonuses', 'category', 'city', 'testimonials.user'])
+            ->firstOrFail();
 
         return view('front.details', compact('boardingHouse'));
     }
 
-    // --- TAMBAHAN BARU: FITUR KATEGORI ---
     public function category($slug)
     {
-        // 1. Cari dulu Kategori berdasarkan Slug-nya (misal: 'kos-putra')
         $category = Category::where('slug', $slug)->firstOrFail();
 
-        // 2. Ambil semua BoardingHouse yang punya category_id sama dengan kategori tadi
         $boardingHouses = BoardingHouse::where('category_id', $category->id)
-                            ->with(['city', 'category', 'rooms']) // Load relasi biar lengkap
-                            ->latest()
-                            ->get();
+            ->with(['city', 'category', 'rooms'])
+            ->withCount([
+                'rooms',
+                'rooms as available_rooms_count' => fn ($q) => $q->where('is_available', true),
+            ])
+            ->withMin('rooms', 'price_per_month')
+            ->latest()
+            ->paginate(9);
 
-        // 3. Lempar ke View baru (nanti kita bikin view-nya)
         return view('front.category', compact('category', 'boardingHouses'));
     }
 
-    // --- TUGAS 1: HALAMAN PETA LOKASI ---
-    public function map()
+    public function map(Request $request)
     {
-        return view('front.map');
+        $cities = City::orderBy('name')->get();
+        $cityFilter = $request->query('city');
+
+        $boardingHouses = BoardingHouse::with(['city', 'category'])
+            ->withCount([
+                'rooms',
+                'rooms as available_rooms_count' => fn ($q) => $q->where('is_available', true),
+            ])
+            ->withMin('rooms', 'price_per_month')
+            ->when($cityFilter, function ($query) use ($cityFilter) {
+                $query->whereHas('city', fn ($cq) => is_numeric($cityFilter)
+                    ? $cq->where('id', (int) $cityFilter)
+                    : $cq->where('slug', $cityFilter));
+            })
+            ->latest()
+            ->get();
+
+        return view('front.map', compact('boardingHouses', 'cities', 'cityFilter'));
     }
 }

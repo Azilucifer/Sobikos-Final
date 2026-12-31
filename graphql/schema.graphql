@@ -76,17 +76,17 @@ type Query {
 }
 
 # ============================================
-# MUTATION (Tulis Data)
+# MUTATION (Tulis Data - Terproteksi)
 # ============================================
 type Mutation {
-    "Tambah kamar baru."
+    "Tambah kamar baru (wajib terautentikasi sebagai pemilik kos / admin)."
     createKamar(
-        boarding_house_id: Int!
-        name: String!
-        price_per_month: Float!
-        room_type: String
-        square_feet: Float
-        capacity: Int
+        boarding_house_id: Int! @rules(apply: ["required", "exists:boarding_houses,id"])
+        name: String! @rules(apply: ["required", "string", "max:255"])
+        price_per_month: Float! @rules(apply: ["required", "numeric", "min:1"])
+        room_type: String @rules(apply: ["nullable", "string", "max:100"])
+        square_feet: Float @rules(apply: ["nullable", "numeric", "min:0"])
+        capacity: Int @rules(apply: ["nullable", "integer", "min:1"])
         is_available: Boolean
-    ): Kamar @create(model: "App\\Models\\Room")
+    ): Kamar @field(resolver: "App\\GraphQL\\Mutations\\CreateKamar")
 }

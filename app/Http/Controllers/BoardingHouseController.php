@@ -5,92 +5,136 @@ namespace App\Http\Controllers;
 use App\Models\BoardingHouse;
 use App\Models\Category;
 use App\Models\City;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class BoardingHouseController extends Controller
 {
     public function index()
     {
-        // FILTER: Hanya tampilkan kos milik user yang sedang login
-        $boardingHouses = BoardingHouse::where('user_id', Auth::id())->get();
+        $user = Auth::user();
+
+        $boardingHouses = BoardingHouse::with(['city', 'category'])
+            ->withCount('rooms')
+            ->when(! $user->isAdmin(), fn ($query) => $query->where('user_id', $user->id))
+            ->latest()
+            ->get();
+
         return view('admin.boarding_houses.index', compact('boardingHouses'));
     }
 
     public function create()
     {
-        $cities = City::all();
-        $categories = Category::all();
+        $cities = City::orderBy('name')->get();
+        $categories = Category::orderBy('name')->get();
+
         return view('admin.boarding_houses.create', compact('cities', 'categories'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required',
-            'thumbnail' => 'required|image|max:10240',
-            'city_id' => 'required',
-            'category_id' => 'required',
-            'description' => 'required',
-            'address' => 'required',
+        $validated = $request->validate([
+            'name'        => ['required', 'string', 'max:255'],
+            'thumbnail'   => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            'city_id'     => ['required', 'integer', 'exists:cities,id'],
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'description' => ['required', 'string'],
+            'address'     => ['required', 'string'],
         ]);
 
-        $data = $request->all();
-        
-        // Upload Gambar
-        $data['thumbnail'] = $request->file('thumbnail')->store('boarding_houses', 'public');
-        
-        // Buat Slug
-        $data['slug'] = Str::slug($request->name);
-        
-        // Otomatis set Pemilik = User yang Login
-        $data['user_id'] = Auth::id();
+        $thumbnailPath = $request->file('thumbnail')->store('boarding_houses', 'public');
 
-        BoardingHouse::create($data);
+        BoardingHouse::create([
+            'name'        => $validated['name'],
+            'slug'        => BoardingHouse::generateUniqueSlug($validated['name']),
+            'thumbnail'   => $thumbnailPath,
+            'city_id'     => $validated['city_id'],
+            'category_id' => $validated['category_id'],
+            'description' => $validated['description'],
+            'address'     => $validated['address'],
+            'user_id'     => Auth::id(),
+        ]);
 
-        return redirect()->route('boarding-houses.index');
+        return redirect()->route('boarding-houses.index')
+            ->with('success', 'Properti kos berhasil ditambahkan.');
     }
 
     public function edit(BoardingHouse $boardingHouse)
     {
-        // Keamanan: Cek apakah ini kos miliknya?
-        if ($boardingHouse->user_id != Auth::id()) {
-            abort(403);
+        if (! Auth::user()->ownsOrIsAdmin($boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak mengubah properti kos ini.');
         }
 
-        $cities = City::all();
-        $categories = Category::all();
+        $cities = City::orderBy('name')->get();
+        $categories = Category::orderBy('name')->get();
+
         return view('admin.boarding_houses.edit', compact('boardingHouse', 'cities', 'categories'));
     }
 
     public function update(Request $request, BoardingHouse $boardingHouse)
     {
-        // Keamanan
-        if ($boardingHouse->user_id != Auth::id()) {
-            abort(403);
+        if (! Auth::user()->ownsOrIsAdmin($boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak mengubah properti kos ini.');
         }
 
-        $data = $request->all();
+        $validated = $request->validate([
+            'name'        => ['required', 'string', 'max:255'],
+            'thumbnail'   => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            'city_id'     => ['required', 'integer', 'exists:cities,id'],
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'description' => ['required', 'string'],
+            'address'     => ['required', 'string'],
+        ]);
+
+        $payload = [
+            'name'        => $validated['name'],
+            'city_id'     => $validated['city_id'],
+            'category_id' => $validated['category_id'],
+            'description' => $validated['description'],
+            'address'     => $validated['address'],
+        ];
+
+        if ($validated['name'] !== $boardingHouse->name) {
+            $payload['slug'] = BoardingHouse::generateUniqueSlug($validated['name'], $boardingHouse->id);
+        }
 
         if ($request->hasFile('thumbnail')) {
-            $data['thumbnail'] = $request->file('thumbnail')->store('boarding_houses', 'public');
+            if ($boardingHouse->thumbnail) {
+                Storage::disk('public')->delete($boardingHouse->thumbnail);
+            }
+            $payload['thumbnail'] = $request->file('thumbnail')->store('boarding_houses', 'public');
         }
 
-        $data['slug'] = Str::slug($request->name);
+        $boardingHouse->update($payload);
 
-        $boardingHouse->update($data);
-
-        return redirect()->route('boarding-houses.index');
+        return redirect()->route('boarding-houses.index')
+            ->with('success', 'Data kos berhasil diperbarui.');
     }
 
     public function destroy(BoardingHouse $boardingHouse)
     {
-        if ($boardingHouse->user_id != Auth::id()) {
-            abort(403);
+        if (! Auth::user()->ownsOrIsAdmin($boardingHouse->user_id)) {
+            abort(403, 'Anda tidak berhak menghapus properti kos ini.');
         }
-        
+
+        $hasActiveBookings = Transaction::where('boarding_house_id', $boardingHouse->id)
+            ->whereIn('payment_status', ['pending', 'paid'])
+            ->exists();
+
+        if ($hasActiveBookings) {
+            return redirect()->route('boarding-houses.index')
+                ->with('error', 'Kos tidak dapat dihapus karena masih memiliki transaksi aktif atau menunggu konfirmasi.');
+        }
+
+        if ($boardingHouse->thumbnail) {
+            Storage::disk('public')->delete($boardingHouse->thumbnail);
+        }
+
         $boardingHouse->delete();
-        return redirect()->route('boarding-houses.index');
+
+        return redirect()->route('boarding-houses.index')
+            ->with('success', 'Properti kos berhasil dihapus.');
     }
 }

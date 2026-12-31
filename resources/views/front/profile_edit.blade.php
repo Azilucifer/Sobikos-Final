@@ -1,85 +1,74 @@
 @extends('layouts.front')
 
+@section('title', 'Profil Saya — SobiKos')
+
 @section('content')
-<div class="max-w-xl mx-auto px-4 py-12">
-    
-    {{-- ALERT ERROR (Validasi) --}}
-    @if($errors->any())
-        <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded shadow-sm">
-            <p class="font-bold">Perhatian</p>
-            <ul class="list-disc list-inside text-sm">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+    <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="mb-6">
+            <h1 class="text-2xl font-semibold tracking-tight text-foreground">Pengaturan profil</h1>
+            <p class="mt-1 text-sm text-muted-foreground">Perbarui identitas, alamat email, dan nomor kontak WhatsApp akun Anda.</p>
         </div>
-    @endif
 
-    {{-- ALERT SUKSES --}}
-    @if(session('success'))
-        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mb-6 rounded shadow-sm">
-            <p class="font-bold">Berhasil</p>
-            <p>{{ session('success') }}</p>
-        </div>
-    @endif
+        @if(session('success'))
+            <x-ui.alert variant="success" title="Profil diperbarui" class="mb-6">
+                {{ session('success') }}
+            </x-ui.alert>
+        @endif
 
-    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-8">
-        <h1 class="text-2xl font-bold text-gray-900 mb-2">Edit Profil</h1>
-        <p class="text-gray-500 mb-6">Perbarui data diri Anda di sini.</p>
+        @if(session('error'))
+            <x-ui.alert variant="destructive" title="Perhatian" class="mb-6">
+                {{ session('error') }}
+            </x-ui.alert>
+        @endif
 
-        <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data">
-            @csrf
-            @method('PATCH') {{-- Pakai PATCH sesuai route --}}
+        <x-ui.card class="p-6 sm:p-8">
+            <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" class="flex flex-col gap-5">
+                @csrf
+                @method('PATCH')
 
-            {{-- PREVIEW AVATAR --}}
-            <div class="flex justify-center mb-6">
-                @if(Auth::user()->avatar)
-                    <img src="{{ Storage::url(Auth::user()->avatar) }}" class="w-24 h-24 rounded-full object-cover border-4 border-blue-100 shadow-sm">
-                @else
-                    <div class="w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center text-gray-400 text-3xl border-4 border-gray-50">
-                        👤
+                <div class="flex items-center gap-4 pb-5 border-b border-border">
+                    <x-ui.avatar
+                        size="lg"
+                        :name="$user->name"
+                        :src="$user->avatar ? Storage::url($user->avatar) : null"
+                    />
+                    <div class="flex-1 min-w-0">
+                        <label for="avatar" class="block text-sm font-medium text-foreground mb-1.5">Foto profil (opsional)</label>
+                        <input
+                            id="avatar"
+                            type="file"
+                            name="avatar"
+                            accept="image/*"
+                            class="block w-full text-xs text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-secondary file:text-foreground hover:file:bg-stone-200 cursor-pointer"
+                        >
+                        <p class="text-xs text-muted-foreground mt-1">Format JPG atau PNG, ukuran maksimal 10 MB.</p>
+                        @error('avatar')
+                            <p class="text-xs font-medium text-destructive mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
-                @endif
-            </div>
+                </div>
 
-            {{-- INPUT AVATAR (JANGAN REQUIRED) --}}
-            <div class="mb-5">
-                <label class="block text-sm font-bold text-gray-700 mb-2">Ganti Foto Profil</label>
-                <input type="file" name="avatar" class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" accept="image/*">
-                <p class="text-xs text-gray-500 mt-1">Biarkan kosong jika tidak ingin mengganti foto. Max 2MB.</p>
-            </div>
+                <x-ui.field name="name" label="Nama lengkap" for="name">
+                    <x-ui.input id="name" type="text" name="name" :value="old('name', $user->name)" required />
+                </x-ui.field>
 
-            {{-- INPUT NAMA (BARU) --}}
-            <div class="mb-5">
-                <label class="block text-sm font-bold text-gray-700 mb-2">Nama Lengkap</label>
-                <input type="text" name="name" value="{{ old('name', Auth::user()->name) }}" class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" required>
-            </div>
+                <x-ui.field name="email" label="Alamat email" for="email">
+                    <x-ui.input id="email" type="email" name="email" :value="old('email', $user->email)" required />
+                </x-ui.field>
 
-            {{-- INPUT EMAIL (BARU) --}}
-            <div class="mb-5">
-                <label class="block text-sm font-bold text-gray-700 mb-2">Email Address</label>
-                <input type="email" name="email" value="{{ old('email', Auth::user()->email) }}" class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" required>
-            </div>
+                <x-ui.field name="phone_number" label="Nomor WhatsApp" for="phone_number">
+                    <x-ui.input id="phone_number" type="tel" name="phone_number" :value="old('phone_number', $user->phone_number)" placeholder="081234567890" required />
+                </x-ui.field>
 
-            {{-- INPUT NO HP --}}
-            <div class="mb-6">
-                <label class="block text-sm font-bold text-gray-700 mb-2">Nomor WhatsApp</label>
-                <input type="number" name="phone_number" value="{{ old('phone_number', Auth::user()->phone_number) }}" class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500" placeholder="08123456789" required>
-            </div>
-
-            {{-- TOMBOL SIMPAN --}}
-            <div class="flex flex-col gap-3">
-                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-md transition transform hover:-translate-y-1">
-                    SIMPAN PERUBAHAN
-                </button>
-                
-                {{-- TOMBOL BATAL/KEMBALI --}}
-                <a href="{{ route('front.index') }}" class="block w-full text-center text-gray-500 font-bold py-2 hover:text-gray-700">
-                    Kembali ke Beranda
-                </a>
-            </div>
-
-        </form>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+                    <x-ui.button type="submit" class="flex-1">
+                        Simpan profil
+                    </x-ui.button>
+                    <x-ui.button href="{{ route('front.index') }}" variant="outline">
+                        Kembali ke beranda
+                    </x-ui.button>
+                </div>
+            </form>
+        </x-ui.card>
     </div>
-</div>
 @endsection

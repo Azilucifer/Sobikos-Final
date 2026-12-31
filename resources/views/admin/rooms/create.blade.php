@@ -1,120 +1,89 @@
 @extends('layouts.admin')
 
-@section('header')
-    Tambah Kamar Baru
-@endsection
+@section('header', 'Tambah unit kamar')
 
 @section('content')
-<div class="py-12">
-    <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-        
-        <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100">
-            <div class="p-8 text-gray-900">
+    <div class="max-w-3xl">
+        <x-ui.card class="p-6 sm:p-8">
+            <div class="mb-6 pb-4 border-b border-border flex items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-foreground">Rincian unit kamar baru</h2>
+                    <p class="text-xs text-muted-foreground mt-0.5">Tetapkan properti kos, spesifikasi ruang, tarif sewa bulanan, dan fasilitas kamar.</p>
+                </div>
+                <x-ui.button href="{{ route('rooms.index') }}" variant="outline" size="sm">
+                    Kembali
+                </x-ui.button>
+            </div>
 
-                <div class="flex justify-between items-center mb-8">
-                    <div>
-                        <h2 class="font-bold text-2xl text-gray-900">Buat Kamar Baru</h2>
-                        <p class="text-sm text-gray-500 mt-1">Isi detail kamar untuk mulai menyewakan.</p>
-                    </div>
-                    <a href="{{ route('rooms.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition">
-                        &larr; Kembali
-                    </a>
+            <form method="POST" action="{{ route('rooms.store') }}" enctype="multipart/form-data" class="flex flex-col gap-6">
+                @csrf
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <x-ui.field name="boarding_house_id" label="Properti kos" for="boarding_house_id" class="sm:col-span-2">
+                        <x-ui.select id="boarding_house_id" name="boarding_house_id" required>
+                            <option value="">Pilih properti kos</option>
+                            @foreach($boardingHouses as $kos)
+                                <option value="{{ $kos->id }}" {{ (string) old('boarding_house_id') === (string) $kos->id ? 'selected' : '' }}>
+                                    {{ $kos->name }}
+                                </option>
+                            @endforeach
+                        </x-ui.select>
+                    </x-ui.field>
+
+                    <x-ui.field name="name" label="Nama / nomor kamar" for="name">
+                        <x-ui.input id="name" name="name" :value="old('name')" placeholder="Contoh: Kamar 101" required />
+                    </x-ui.field>
+
+                    <x-ui.field name="room_type" label="Tipe kamar" for="room_type">
+                        <x-ui.input id="room_type" name="room_type" :value="old('room_type')" placeholder="Contoh: Deluxe / Standard" required />
+                    </x-ui.field>
+
+                    <x-ui.field name="square_feet" label="Luas kamar (m²)" for="square_feet">
+                        <x-ui.input id="square_feet" type="number" min="1" name="square_feet" :value="old('square_feet')" placeholder="16" required />
+                    </x-ui.field>
+
+                    <x-ui.field name="capacity" label="Kapasitas penghuni (orang)" for="capacity">
+                        <x-ui.input id="capacity" type="number" min="1" name="capacity" :value="old('capacity', 1)" required />
+                    </x-ui.field>
+
+                    <x-ui.field name="price_per_month" label="Harga sewa per bulan (Rp)" for="price_per_month">
+                        <x-ui.input id="price_per_month" type="number" min="1" name="price_per_month" :value="old('price_per_month')" placeholder="1500000" required />
+                    </x-ui.field>
+
+                    <x-ui.field name="is_available" label="Status ketersediaan awal" for="is_available">
+                        <x-ui.select id="is_available" name="is_available">
+                            <option value="1" {{ old('is_available', '1') === '1' ? 'selected' : '' }}>Tersedia untuk dipesan</option>
+                            <option value="0" {{ old('is_available') === '0' ? 'selected' : '' }}>Terisi / ditutup sementara</option>
+                        </x-ui.select>
+                    </x-ui.field>
                 </div>
 
-                <hr class="mb-8 border-gray-100">
-
-                @if($errors->any())
-                    <div class="bg-red-50 text-red-600 p-4 rounded-xl mb-6 border border-red-100">
-                        <ul class="list-disc list-inside">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <form method="POST" action="{{ route('rooms.store') }}" enctype="multipart/form-data">
-                    @csrf
-
-                    {{-- 1. Info Dasar --}}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                        
-                        <div class="col-span-2">
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Pilih Kos</label>
-                            <select name="boarding_house_id" class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm transition" required>
-                                <option value="">-- Pilih Kos --</option>
-                                @foreach($boardingHouses as $kos)
-                                    <option value="{{ $kos->id }}">{{ $kos->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="col-span-2">
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Nama Kamar</label>
-                            <input type="text" name="name" value="{{ old('name') }}" class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm transition" placeholder="Contoh: Kamar Mawar 01" required>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Tipe Kamar</label>
-                            <input type="text" name="room_type" value="{{ old('room_type') }}" class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm transition" placeholder="Deluxe / Standard" required>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Ukuran (m²)</label>
-                            <input type="number" name="square_feet" value="{{ old('square_feet') }}" class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm transition" required>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Kapasitas (Orang)</label>
-                            <input type="number" name="capacity" value="{{ old('capacity') }}" class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm transition" required>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Harga per Bulan (Rp)</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-3 text-gray-500 font-bold">Rp</span>
-                                <input type="number" name="price_per_month" value="{{ old('price_per_month') }}" class="w-full pl-10 rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm transition" required>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- 2. Status (FOTO DIHAPUS) --}}
-                    <div class="bg-gray-50 p-6 rounded-xl border border-gray-200 mb-8">
-                        <h3 class="font-bold text-gray-900 mb-4">Status Ketersediaan</h3>
-                        
-                        <div class="w-full">
-                            <label class="block text-sm font-bold text-gray-700 mb-2">Status Awal</label>
-                            <select name="is_available" class="w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500 shadow-sm">
-                                <option value="1">✅ Tersedia (Available)</option>
-                                <option value="0">⛔ Penuh (Occupied)</option>
-                            </select>
-                            <p class="text-xs text-gray-500 mt-2">*Kamar penuh tidak akan muncul di hasil pencarian.</p>
-                        </div>
-                    </div>
-
-                    {{-- 3. Fasilitas --}}
-                    <div class="mb-8">
-                        <label class="block text-sm font-bold text-gray-700 mb-3">Fasilitas Kamar</label>
-                        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                @if($bonuses->count() > 0)
+                    <fieldset class="flex flex-col gap-3 pt-2 border-t border-border">
+                        <legend class="text-sm font-medium text-foreground">Fasilitas kamar</legend>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                            @php $oldBonuses = (array) old('bonus_ids', []); @endphp
                             @foreach($bonuses as $bonus)
-                                <label class="relative flex items-center p-4 border rounded-xl hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition bg-white border-gray-200">
-                                    <input type="checkbox" name="bonus_ids[]" value="{{ $bonus->id }}" class="h-5 w-5 rounded text-blue-600 focus:ring-blue-500 border-gray-300">
-                                    <span class="ml-3 text-sm font-bold text-gray-700">{{ $bonus->name }}</span>
+                                <label class="flex items-center gap-3 rounded-lg border border-input bg-card p-3 cursor-pointer transition-colors has-[:checked]:border-primary has-[:checked]:bg-accent/60">
+                                    <input type="checkbox" name="bonus_ids[]" value="{{ $bonus->id }}" class="size-4 rounded border-input text-primary focus:ring-ring"
+                                           {{ in_array($bonus->id, $oldBonuses) ? 'checked' : '' }}>
+                                    <x-facility-icon :name="$bonus->icon" class="size-4 text-primary shrink-0" />
+                                    <span class="text-sm font-medium text-foreground truncate">{{ $bonus->name }}</span>
                                 </label>
                             @endforeach
                         </div>
-                    </div>
+                    </fieldset>
+                @endif
 
-                    <div class="flex gap-4">
-                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition transform hover:-translate-y-1 text-lg">
-                            SIMPAN KAMAR BARU 💾
-                        </button>
-                    </div>
-
-                </form>
-
-            </div>
-        </div>
+                <div class="flex items-center gap-3 pt-2">
+                    <x-ui.button type="submit">
+                        Simpan unit kamar
+                    </x-ui.button>
+                    <x-ui.button href="{{ route('rooms.index') }}" variant="ghost">
+                        Batal
+                    </x-ui.button>
+                </div>
+            </form>
+        </x-ui.card>
     </div>
-</div>
 @endsection

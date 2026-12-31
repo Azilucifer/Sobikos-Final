@@ -1,69 +1,79 @@
 @extends('layouts.admin')
 
-@section('header')
-    Upload Kos Baru
-@endsection
+@section('header', 'Tambah properti kos')
 
 @section('content')
-    <div class="py-12">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-
-                    <form method="POST" action="{{ route('boarding-houses.store') }}" enctype="multipart/form-data">
-                        @csrf
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Nama Kos</label>
-                            <input type="text" name="name" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" placeholder="Contoh: Kos Amanah Jaya" required>
-                        </div>
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Foto Depan (Thumbnail)</label>
-                            <input type="file" name="thumbnail" class="w-full border rounded-md p-2" required>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-5 mb-5">
-                            <div>
-                                <label class="block text-sm font-bold mb-2">Pilih Kota</label>
-                                <select name="city_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
-                                    <option value="">-- Pilih Kota --</option>
-                                    @foreach($cities as $city)
-                                        <option value="{{ $city->id }}">{{ $city->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-bold mb-2">Kategori</label>
-                                <select name="category_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
-                                    <option value="">-- Pilih Kategori --</option>
-                                    @foreach($categories as $category)
-                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Deskripsi Lengkap</label>
-                            <textarea name="description" rows="4" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" placeholder="Ceritakan fasilitas umum, lingkungan, dll..."></textarea>
-                        </div>
-
-                        <div class="mb-5">
-                            <label class="block text-sm font-bold mb-2">Alamat Lengkap</label>
-                            <textarea name="address" rows="2" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" placeholder="Jl. Sudirman No..."></textarea>
-                        </div>
-
-                        <div class="flex items-center gap-4">
-                            <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition">
-                                SIMPAN KOS
-                            </button>
-                            <a href="{{ route('boarding-houses.index') }}" class="text-gray-500 hover:text-gray-700 font-bold">Batal</a>
-                        </div>
-                    </form>
-
+    <div class="max-w-3xl">
+        <x-ui.card class="p-6 sm:p-8">
+            <div class="mb-6 pb-4 border-b border-border flex items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-foreground">Informasi properti baru</h2>
+                    <p class="text-xs text-muted-foreground mt-0.5">Lengkapi profil gedung kos, foto depan, dan alamat lengkap untuk peta lokasi.</p>
                 </div>
+                <x-ui.button href="{{ route('boarding-houses.index') }}" variant="outline" size="sm">
+                    Kembali
+                </x-ui.button>
             </div>
-        </div>
+
+            <form method="POST" action="{{ route('boarding-houses.store') }}" enctype="multipart/form-data" class="flex flex-col gap-5">
+                @csrf
+
+                <x-ui.field name="name" label="Nama properti kos" for="name">
+                    <x-ui.input id="name" name="name" :value="old('name')" placeholder="Contoh: Kos Cendana Sukabirus" required />
+                </x-ui.field>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <x-ui.field name="city_id" label="Kota lokasi" for="city_id">
+                        <x-ui.select id="city_id" name="city_id" required>
+                            <option value="">Pilih kota</option>
+                            @foreach($cities as $city)
+                                <option value="{{ $city->id }}" {{ (string) old('city_id') === (string) $city->id ? 'selected' : '' }}>
+                                    {{ $city->name }}
+                                </option>
+                            @endforeach
+                        </x-ui.select>
+                    </x-ui.field>
+
+                    <x-ui.field name="category_id" label="Kategori hunian" for="category_id">
+                        <x-ui.select id="category_id" name="category_id" required>
+                            <option value="">Pilih kategori</option>
+                            @foreach($categories as $category)
+                                <option value="{{ $category->id }}" {{ (string) old('category_id') === (string) $category->id ? 'selected' : '' }}>
+                                    {{ $category->name }}
+                                </option>
+                            @endforeach
+                        </x-ui.select>
+                    </x-ui.field>
+                </div>
+
+                <x-ui.field name="thumbnail" label="Foto depan properti" for="thumbnail" hint="Format JPG, PNG, atau WebP, ukuran maksimal 10 MB.">
+                    <input
+                        id="thumbnail"
+                        type="file"
+                        name="thumbnail"
+                        accept="image/*"
+                        required
+                        class="block w-full text-sm text-muted-foreground file:mr-3 file:py-2 file:px-3.5 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-secondary file:text-foreground hover:file:bg-stone-200 border border-input rounded-lg p-1.5 bg-card cursor-pointer"
+                    >
+                </x-ui.field>
+
+                <x-ui.field name="address" label="Alamat lengkap" for="address" hint="Sertakan nama jalan dan area agar titik peta akurat.">
+                    <x-ui.textarea id="address" name="address" rows="2" placeholder="Contoh: Jl. Sukabirus No. 12, Dayeuhkolot" required>{{ old('address') }}</x-ui.textarea>
+                </x-ui.field>
+
+                <x-ui.field name="description" label="Deskripsi properti" for="description">
+                    <x-ui.textarea id="description" name="description" rows="4" placeholder="Jelaskan lingkungan sekitar, akses kampus/kantor, dan peraturan kos..." required>{{ old('description') }}</x-ui.textarea>
+                </x-ui.field>
+
+                <div class="flex items-center gap-3 pt-2">
+                    <x-ui.button type="submit">
+                        Simpan properti kos
+                    </x-ui.button>
+                    <x-ui.button href="{{ route('boarding-houses.index') }}" variant="ghost">
+                        Batal
+                    </x-ui.button>
+                </div>
+            </form>
+        </x-ui.card>
     </div>
 @endsection

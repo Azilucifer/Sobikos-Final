@@ -1,90 +1,75 @@
 @extends('layouts.admin')
 
-@section('header')
-    Moderasi Testimoni Penyewa
-@endsection
+@section('header', 'Ulasan penghuni')
 
 @section('content')
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    
-                    <div class="mb-6">
-                        <h3 class="text-lg font-bold">Ulasan Masuk</h3>
-                        <p class="text-sm text-gray-500">Hapus ulasan yang mengandung kata kasar atau spam.</p>
-                    </div>
-
-                    <div class="relative overflow-x-auto">
-                        <table class="w-full text-sm text-left text-gray-500">
-                            <thead class="text-xs text-gray-700 uppercase bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3">FOTO</th>
-                                    <th class="px-6 py-3">NAMA PENYEWA</th>
-                                    <th class="px-6 py-3">KOS</th>
-                                    <th class="px-6 py-3">RATING</th>
-                                    <th class="px-6 py-3">ISI REVIEW</th>
-                                    <th class="px-6 py-3">AKSI</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($testimonials as $item)
-                                <tr class="bg-white border-b hover:bg-gray-50">
-                                    {{-- KOLOM 1: FOTO (LOGIKA BARU - AMBIL DARI USER) --}}
-                                    <td class="px-6 py-4">
-                                        @if($item->user && $item->user->avatar)
-                                            <img src="{{ Storage::url($item->user->avatar) }}" class="w-10 h-10 rounded-full object-cover border border-gray-200">
-                                        @else
-                                            <div class="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-bold border border-gray-200">
-                                                {{ substr($item->user->name ?? 'U', 0, 1) }}
-                                            </div>
-                                        @endif
-                                    </td>
-
-                                    {{-- KOLOM 2: NAMA (AMBIL DARI USER) --}}
-                                    <td class="px-6 py-4 font-bold text-gray-900">
-                                        {{ $item->user->name ?? 'User Terhapus' }}
-                                    </td>
-
-                                    {{-- KOLOM 3: NAMA KOS --}}
-                                    <td class="px-6 py-4">
-                                        {{ $item->boardingHouse->name }}
-                                    </td>
-
-                                    {{-- KOLOM 4: RATING --}}
-                                    <td class="px-6 py-4 text-yellow-500 font-bold text-xs">
-                                        @for($i=0; $i<$item->rating; $i++) ⭐ @endfor
-                                    </td>
-
-                                    {{-- KOLOM 5: ISI --}}
-                                    <td class="px-6 py-4 italic text-gray-600">
-                                        "{{ Str::limit($item->content, 50) }}"
-                                    </td>
-
-                                    {{-- KOLOM 6: AKSI --}}
-                                    <td class="px-6 py-4">
-                                        <form action="{{ route('testimonials.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus review ini?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-red-600 hover:text-red-900 font-bold hover:underline">
-                                                Hapus
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="6" class="px-6 py-8 text-center text-gray-400">
-                                        Belum ada ulasan yang masuk.
-                                    </td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                </div>
-            </div>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="text-base font-semibold text-foreground">Moderasi ulasan penghuni</h2>
+            <p class="text-sm text-muted-foreground">Daftar penilaian dari penyewa pada properti kos Anda.</p>
         </div>
+        <x-ui.badge variant="secondary" class="self-start sm:self-auto tabular-nums">
+            {{ $testimonials->count() }} ulasan
+        </x-ui.badge>
     </div>
+
+    @if($testimonials->count() > 0)
+        <x-ui.table>
+            <thead class="bg-muted/60 border-b border-border text-xs text-muted-foreground">
+                <tr>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Penghuni</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Properti kos</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Penilaian</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium">Isi ulasan</th>
+                    <th scope="col" class="px-6 py-3.5 font-medium text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+                @foreach($testimonials as $item)
+                    <tr class="hover:bg-secondary/40 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="flex items-center gap-3">
+                                <x-ui.avatar
+                                    size="sm"
+                                    :name="$item->user->name ?? 'Penghuni'"
+                                    :src="$item->user && $item->user->avatar ? Storage::url($item->user->avatar) : null"
+                                />
+                                <span class="font-medium text-foreground">{{ $item->user->name ?? 'Pengguna tidak aktif' }}</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-muted-foreground whitespace-nowrap">
+                            {{ $item->boardingHouse->name }}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="inline-flex items-center gap-0.5" aria-label="Rating {{ $item->rating }} dari 5">
+                                @for($i = 1; $i <= 5; $i++)
+                                    <svg class="size-3.5 {{ $i <= $item->rating ? 'fill-current text-amber-500' : 'fill-current text-stone-200' }}" viewBox="0 0 20 20" aria-hidden="true">
+                                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 0 0 .95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 0 0-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 0 0-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 0 0-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 0 0 .951-.69l1.07-3.292Z" />
+                                    </svg>
+                                @endfor
+                                <span class="ml-1.5 text-xs text-muted-foreground tabular-nums">{{ $item->rating }}/5</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-muted-foreground max-w-md">
+                            <p class="line-clamp-2">{{ $item->content }}</p>
+                        </td>
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
+                            <form action="{{ route('testimonials.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus ulasan ini?');">
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.button type="submit" variant="ghost" size="sm" class="text-destructive hover:text-destructive hover:bg-red-50">
+                                    Hapus
+                                </x-ui.button>
+                            </form>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </x-ui.table>
+    @else
+        <x-ui.empty
+            title="Belum ada ulasan penghuni"
+            description="Ulasan yang dikirimkan oleh penyewa setelah masa sewa disetujui akan muncul di sini."
+        />
+    @endif
 @endsection

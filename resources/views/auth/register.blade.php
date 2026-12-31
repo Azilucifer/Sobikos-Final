@@ -1,75 +1,94 @@
 <x-guest-layout>
-    <div class="mb-8 text-center">
-        <h2 class="text-2xl font-bold text-blue-900">Buat Akun Baru</h2>
-        <p class="text-gray-500 text-sm">Bergabunglah dengan komunitas SobiKos.</p>
+    <div class="mb-6">
+        <h1 class="text-xl font-semibold tracking-tight text-foreground">Buat akun SobiKos</h1>
+        <p class="mt-1 text-sm text-muted-foreground">Pilih peran Anda sebagai pencari kos atau pemilik properti.</p>
     </div>
 
-    <form method="POST" action="{{ route('register') }}">
+    <form method="POST" action="{{ route('register') }}" class="flex flex-col gap-5">
         @csrf
 
-        <div>
-            <label for="name" class="block font-bold text-sm text-gray-700 mb-2">Nama Lengkap</label>
-            <input id="name" class="block mt-1 w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-3 bg-gray-50" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" placeholder="Nama Anda" />
-            <x-input-error :messages="$errors->get('name')" class="mt-2" />
-        </div>
-
-        <div class="mt-4">
-             <label for="email" class="block font-bold text-sm text-gray-700 mb-2">Email Address</label>
-            <input id="email" class="block mt-1 w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-3 bg-gray-50" type="email" name="email" :value="old('email')" required autocomplete="username" placeholder="contoh@email.com" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
-
-        <div class="mt-6 p-4 bg-blue-50 rounded-xl border border-blue-100">
-            <label class="block font-bold text-sm text-blue-900 mb-3">Saya mendaftar sebagai:</label>
-            <div class="flex space-x-4">
-                <label class="flex-1 cursor-pointer">
-                    <input type="radio" name="role" value="tenant" class="peer sr-only" checked>
-                    <div class="text-center p-3 rounded-lg border-2 border-gray-200 bg-white text-gray-600 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white transition">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        <fieldset class="flex flex-col gap-2">
+            <legend class="text-sm font-medium text-foreground mb-1">Peran pengguna</legend>
+            <div class="grid grid-cols-2 gap-3">
+                <label class="cursor-pointer">
+                    <input type="radio" name="role" value="tenant" class="peer sr-only" {{ old('role', 'tenant') === 'tenant' ? 'checked' : '' }}>
+                    <div class="flex flex-col items-center gap-1.5 rounded-lg border border-input bg-card p-3.5 text-center text-muted-foreground transition-colors peer-checked:border-primary peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                        <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                         </svg>
-                        <span class="text-sm font-bold">Pencari Kos</span>
+                        <span class="text-sm font-medium">Pencari kos</span>
                     </div>
                 </label>
-                <label class="flex-1 cursor-pointer">
-                    <input type="radio" name="role" value="owner" class="peer sr-only">
-                     <div class="text-center p-3 rounded-lg border-2 border-gray-200 bg-white text-gray-600 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white transition">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+
+                <label class="cursor-pointer">
+                    <input type="radio" name="role" value="owner" class="peer sr-only" {{ old('role') === 'owner' ? 'checked' : '' }}>
+                    <div class="flex flex-col items-center gap-1.5 rounded-lg border border-input bg-card p-3.5 text-center text-muted-foreground transition-colors peer-checked:border-primary peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                        <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21" />
                         </svg>
-                        <span class="text-sm font-bold">Pemilik Kos</span>
+                        <span class="text-sm font-medium">Pemilik kos</span>
                     </div>
                 </label>
             </div>
-        </div>
+            @error('role')
+                <p class="text-xs font-medium text-destructive">{{ $message }}</p>
+            @enderror
+        </fieldset>
 
-        <div class="mt-6">
-             <label for="password" class="block font-bold text-sm text-gray-700 mb-2">Password</label>
-            <input id="password" class="block mt-1 w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-3 bg-gray-50"
-                            type="password"
-                            name="password"
-                            required autocomplete="new-password" placeholder="••••••••" />
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
-        </div>
+        <x-ui.field name="name" label="Nama lengkap" for="name">
+            <x-ui.input
+                id="name"
+                type="text"
+                name="name"
+                :value="old('name')"
+                required
+                autofocus
+                autocomplete="name"
+                placeholder="Masukkan nama lengkap"
+            />
+        </x-ui.field>
 
-        <div class="mt-4">
-            <label for="password_confirmation" class="block font-bold text-sm text-gray-700 mb-2">Konfirmasi Password</label>
-            <input id="password_confirmation" class="block mt-1 w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 px-4 py-3 bg-gray-50"
-                            type="password"
-                            name="password_confirmation"
-                            required autocomplete="new-password" placeholder="••••••••" />
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
-        </div>
+        <x-ui.field name="email" label="Alamat email" for="email">
+            <x-ui.input
+                id="email"
+                type="email"
+                name="email"
+                :value="old('email')"
+                required
+                autocomplete="username"
+                placeholder="nama@email.com"
+            />
+        </x-ui.field>
 
-        <div class="mt-8">
-            <button class="w-full py-3 px-6 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shadow-lg transition transform hover:-translate-y-1">
-                DAFTAR SEKARANG
-            </button>
-        </div>
+        <x-ui.field name="password" label="Kata sandi" for="password">
+            <x-ui.input
+                id="password"
+                type="password"
+                name="password"
+                required
+                autocomplete="new-password"
+                placeholder="Minimal 8 karakter"
+            />
+        </x-ui.field>
 
-        <div class="mt-6 text-center text-sm text-gray-600">
-            Sudah punya akun? 
-            <a href="{{ route('login') }}" class="text-blue-700 font-bold hover:underline">Masuk di sini</a>
-        </div>
+        <x-ui.field name="password_confirmation" label="Konfirmasi kata sandi" for="password_confirmation">
+            <x-ui.input
+                id="password_confirmation"
+                type="password"
+                name="password_confirmation"
+                required
+                autocomplete="new-password"
+                placeholder="Ulangi kata sandi"
+            />
+        </x-ui.field>
+
+        <x-ui.button type="submit" class="w-full">
+            Daftar akun
+        </x-ui.button>
+
+        <p class="text-center text-sm text-muted-foreground pt-1">
+            Sudah memiliki akun?
+            <a href="{{ route('login') }}" class="font-medium text-primary hover:underline">Masuk ke akun</a>
+        </p>
     </form>
 </x-guest-layout>
