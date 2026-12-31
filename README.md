@@ -57,4 +57,3 @@ Cakupan pengujian meliputi autentikasi, keamanan & transaksi (`PhaseOneSecurityA
 - [Walkthrough Peta, REST API & GraphQL](README_Tugas_IAE.md)
 - [Dokumentasi REST API](docs/api_documentation.md)
 - [Dokumentasi GraphQL](docs/graphql_documentation.md)
-- [Laporan Pengujian Selenium](docs/laporan/laporan_praktikum_selenium.md)
