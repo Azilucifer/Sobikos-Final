@@ -93,7 +93,7 @@
                                         type="button"
                                         variant="secondary"
                                         size="sm"
-                                        onclick="locatePropertyOnMap(@js($kos->address . ', ' . $kos->city->name), @js($kos->name), @js(route('front.details', $kos->slug)))"
+                                        onclick="locatePropertyOnMap(@js($kos->address . ', ' . $kos->city->name), @js($kos->name), @js(route('front.details', $kos->slug)), @js($kos->latitude !== null ? (float) $kos->latitude : null), @js($kos->longitude !== null ? (float) $kos->longitude : null))"
                                     >
                                         Tampilkan di peta
                                     </x-ui.button>
@@ -143,6 +143,15 @@
 
         const markersLayer = L.layerGroup().addTo(map);
         const feedbackEl = document.getElementById('mapFeedback');
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         map.on('mousemove', function(e) {
             document.getElementById('coordsDisplay').textContent =
@@ -197,10 +206,11 @@
                     const lon = parseFloat(place.lon);
                     bounds.push([lat, lon]);
 
-                    const title = place.display_name.split(',')[0];
+                    const title = escapeHtml(place.display_name.split(',')[0]);
+                    const safeDisplay = escapeHtml(place.display_name);
                     L.marker([lat, lon])
                         .addTo(markersLayer)
-                        .bindPopup(`<div style="min-width:190px;"><strong>${title}</strong><p style="font-size:12px;color:#57534e;margin:4px 0 0;">${place.display_name}</p></div>`);
+                        .bindPopup(`<div style="min-width:190px;"><strong>${title}</strong><p style="font-size:12px;color:#57534e;margin:4px 0 0;">${safeDisplay}</p></div>`);
 
                     const btn = document.createElement('button');
                     btn.type = 'button';
@@ -210,7 +220,7 @@
                         <span class="size-6 rounded-md bg-secondary border border-border text-foreground text-xs font-medium inline-flex items-center justify-center shrink-0 tabular-nums">${index + 1}</span>
                         <span class="min-w-0 flex-1">
                             <span class="block text-sm font-medium text-foreground truncate">${title}</span>
-                            <span class="block text-xs text-muted-foreground line-clamp-2 mt-0.5">${place.display_name}</span>
+                            <span class="block text-xs text-muted-foreground line-clamp-2 mt-0.5">${safeDisplay}</span>
                         </span>
                     `;
                     resultsList.appendChild(btn);
@@ -233,8 +243,24 @@
             }
         }
 
-        async function locatePropertyOnMap(addressQuery, kosName, detailUrl) {
+        async function locatePropertyOnMap(addressQuery, kosName, detailUrl, savedLat = null, savedLng = null) {
             document.getElementById('searchInput').value = addressQuery;
+
+            const safeKosName = escapeHtml(kosName);
+            const safeAddress = escapeHtml(addressQuery);
+            const safeDetailUrl = escapeHtml(detailUrl);
+
+            if (savedLat !== null && savedLng !== null) {
+                markersLayer.clearLayers();
+                map.flyTo([savedLat, savedLng], 16, { duration: 1.0 });
+                L.marker([savedLat, savedLng])
+                    .addTo(markersLayer)
+                    .bindPopup(`<div style="min-width:190px;"><strong>${safeKosName}</strong><p style="font-size:12px;color:#57534e;margin:4px 0 6px;">${safeAddress}</p><a href="${safeDetailUrl}" style="font-size:12px;font-weight:600;color:#1e3a8a;">Lihat kamar &rarr;</a></div>`)
+                    .openPopup();
+                feedbackEl.textContent = 'Menampilkan koordinat tersimpan untuk ' + kosName + '.';
+                return;
+            }
+
             feedbackEl.textContent = 'Memusatkan peta ke alamat kos...';
 
             try {
@@ -256,7 +282,7 @@
                     map.flyTo([lat, lon], 16, { duration: 1.0 });
                     L.marker([lat, lon])
                         .addTo(markersLayer)
-                        .bindPopup(`<div style="min-width:190px;"><strong>${kosName}</strong><p style="font-size:12px;color:#57534e;margin:4px 0 6px;">${addressQuery}</p><a href="${detailUrl}" style="font-size:12px;font-weight:600;color:#1e3a8a;">Lihat kamar &rarr;</a></div>`)
+                        .bindPopup(`<div style="min-width:190px;"><strong>${safeKosName}</strong><p style="font-size:12px;color:#57534e;margin:4px 0 6px;">${safeAddress}</p><a href="${safeDetailUrl}" style="font-size:12px;font-weight:600;color:#1e3a8a;">Lihat kamar &rarr;</a></div>`)
                         .openPopup();
                     feedbackEl.textContent = 'Menampilkan lokasi ' + kosName + '.';
                 } else {

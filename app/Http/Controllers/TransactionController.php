@@ -48,6 +48,7 @@ class TransactionController extends Controller
             $isActiveTenantExtending = ! $room->is_available && Transaction::where('room_id', $room->id)
                 ->where('user_id', $user->id)
                 ->where('payment_status', 'paid')
+                ->whereDate('end_date', '>=', now()->toDateString())
                 ->exists();
 
             if (! $room->is_available && ! $isActiveTenantExtending) {
@@ -217,7 +218,7 @@ class TransactionController extends Controller
             }
         });
 
-        return redirect()->back()
+        return redirect()->route('transactions.index')
             ->with('success', 'Data transaksi berhasil dihapus.');
     }
 }

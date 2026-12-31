@@ -20,6 +20,10 @@ class Room extends Model
         'is_available', // <--- PENTING: Biar status Tersedia/Penuh bisa disimpan
     ];
 
+    protected $casts = [
+        'is_available' => 'boolean',
+    ];
+
     // Relasi ke Kos (Boarding House)
     public function boardingHouse()
     {

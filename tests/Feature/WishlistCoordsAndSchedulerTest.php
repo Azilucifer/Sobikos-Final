@@ -169,4 +169,82 @@ class WishlistCoordsAndSchedulerTest extends TestCase
         $this->assertTrue((bool) $expiredRoom->fresh()->is_available);
         $this->assertFalse((bool) $activeRoom->fresh()->is_available);
     }
+
+    public function test_expired_past_tenant_cannot_book_occupied_room_and_delete_transaction_redirects_to_index(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner', 'phone_number' => '08123456789']);
+        $pastTenant = User::factory()->create(['role' => 'tenant', 'phone_number' => '08111111111']);
+        $currentTenant = User::factory()->create(['role' => 'tenant', 'phone_number' => '08222222222']);
+        $city = City::create(['name' => 'Jakarta', 'slug' => 'jakarta']);
+        $category = Category::create(['name' => 'Kos Putra', 'slug' => 'kos-putra', 'image' => 'categories/1.jpg']);
+
+        $kos = BoardingHouse::create([
+            'name'        => 'Kos Keamanan Sewa',
+            'slug'        => 'kos-keamanan-sewa',
+            'thumbnail'   => 'boarding_houses/thumb.jpg',
+            'city_id'     => $city->id,
+            'category_id' => $category->id,
+            'address'     => 'Jl. Kebon Jeruk No. 1',
+            'description' => 'Uji bug booking.',
+            'user_id'     => $owner->id,
+        ]);
+
+        $room = $kos->rooms()->create([
+            'name'            => 'Kamar 01',
+            'room_type'       => 'Standard',
+            'square_feet'     => 12,
+            'capacity'        => 1,
+            'price_per_month' => 1200000,
+            'is_available'    => false,
+        ]);
+
+        // Mantan penyewa yang masa sewanya sudah habis 2 bulan lalu
+        $expiredTrx = Transaction::create([
+            'code'              => 'TRX-OLD-001',
+            'user_id'           => $pastTenant->id,
+            'boarding_house_id' => $kos->id,
+            'room_id'           => $room->id,
+            'name'              => $pastTenant->name,
+            'email'             => $pastTenant->email,
+            'phone_number'      => '08111111111',
+            'payment_method'    => 'CASH',
+            'payment_status'    => 'paid',
+            'start_date'        => now()->subDays(90)->toDateString(),
+            'end_date'          => now()->subDays(60)->toDateString(),
+            'duration'          => 30,
+            'total_amount'      => 1200000,
+            'payment_type'      => 'FULL',
+            'remaining_amount'  => 0,
+        ]);
+
+        // Penyewa aktif saat ini
+        Transaction::create([
+            'code'              => 'TRX-CUR-001',
+            'user_id'           => $currentTenant->id,
+            'boarding_house_id' => $kos->id,
+            'room_id'           => $room->id,
+            'name'              => $currentTenant->name,
+            'email'             => $currentTenant->email,
+            'phone_number'      => '08222222222',
+            'payment_method'    => 'CASH',
+            'payment_status'    => 'paid',
+            'start_date'        => now()->subDays(5)->toDateString(),
+            'end_date'          => now()->addDays(25)->toDateString(),
+            'duration'          => 30,
+            'total_amount'      => 1200000,
+            'payment_type'      => 'FULL',
+            'remaining_amount'  => 0,
+        ]);
+
+        // Mantan penyewa tidak boleh mengakses form booking kamar yang sedang ditempati orang lain
+        $this->actingAs($pastTenant)
+            ->get(route('front.booking', [$kos->slug, $room->id]))
+            ->assertRedirect(route('front.details', $kos->slug));
+
+        // Menghapus transaksi dari halaman detail harus redirect ke transactions.index (bukan 404)
+        $this->actingAs($owner)
+            ->from(route('transactions.show', $expiredTrx))
+            ->delete(route('transactions.destroy', $expiredTrx))
+            ->assertRedirect(route('transactions.index'));
+    }
 }

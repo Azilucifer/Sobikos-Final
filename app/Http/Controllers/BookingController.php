@@ -23,6 +23,7 @@ class BookingController extends Controller
         $activeExtensionTransaction = Transaction::where('room_id', $room->id)
             ->where('user_id', Auth::id())
             ->where('payment_status', 'paid')
+            ->whereDate('end_date', '>=', now()->toDateString())
             ->latest('end_date')
             ->first();
 

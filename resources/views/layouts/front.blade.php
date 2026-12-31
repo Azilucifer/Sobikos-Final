@@ -146,6 +146,9 @@
                     <a href="{{ route('front.my_bookings') }}" class="min-h-11 flex items-center rounded-lg px-3 text-sm font-medium {{ request()->routeIs('front.my_bookings') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground' }}">
                         Pesanan saya
                     </a>
+                    <a href="{{ route('front.favorites') }}" class="min-h-11 flex items-center rounded-lg px-3 text-sm font-medium {{ request()->routeIs('front.favorites') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground' }}">
+                        Kos favorit
+                    </a>
                     <a href="{{ route('profile.edit') }}" class="min-h-11 flex items-center rounded-lg px-3 text-sm font-medium {{ request()->routeIs('profile.edit') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground' }}">
                         Profil saya
                     </a>
