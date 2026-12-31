@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BoardingHouse;
+use App\Models\BoardingHouseImage;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\Transaction;
@@ -17,7 +18,7 @@ class BoardingHouseController extends Controller
         $user = Auth::user();
 
         $boardingHouses = BoardingHouse::with(['city', 'category'])
-            ->withCount('rooms')
+            ->withCount(['rooms', 'images'])
             ->when(! $user->isAdmin(), fn ($query) => $query->where('user_id', $user->id))
             ->latest()
             ->get();
@@ -29,24 +30,33 @@ class BoardingHouseController extends Controller
     {
         $cities = City::orderBy('name')->get();
         $categories = Category::orderBy('name')->get();
+        $areaLabels = BoardingHouseImage::AREA_LABELS;
 
-        return view('admin.boarding_houses.create', compact('cities', 'categories'));
+        return view('admin.boarding_houses.create', compact('cities', 'categories', 'areaLabels'));
     }
 
     public function store(Request $request)
     {
+        $maxGallery = BoardingHouseImage::MAX_PER_BOARDING_HOUSE;
+
         $validated = $request->validate([
-            'name'        => ['required', 'string', 'max:255'],
-            'thumbnail'   => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
-            'city_id'     => ['required', 'integer', 'exists:cities,id'],
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'description' => ['required', 'string'],
-            'address'     => ['required', 'string'],
+            'name'             => ['required', 'string', 'max:255'],
+            'thumbnail'        => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            'city_id'          => ['required', 'integer', 'exists:cities,id'],
+            'category_id'      => ['required', 'integer', 'exists:categories,id'],
+            'description'      => ['required', 'string'],
+            'address'          => ['required', 'string'],
+            'gallery_images'   => ['nullable', 'array', "max:{$maxGallery}"],
+            'gallery_images.*' => ['image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            'gallery_labels'   => ['nullable', 'array'],
+            'gallery_labels.*' => ['nullable', 'string', 'max:60'],
+        ], [
+            'gallery_images.max' => "Maksimal {$maxGallery} foto galeri per properti kos.",
         ]);
 
         $thumbnailPath = $request->file('thumbnail')->store('boarding_houses', 'public');
 
-        BoardingHouse::create([
+        $boardingHouse = BoardingHouse::create([
             'name'        => $validated['name'],
             'slug'        => BoardingHouse::generateUniqueSlug($validated['name']),
             'thumbnail'   => $thumbnailPath,
@@ -56,6 +66,12 @@ class BoardingHouseController extends Controller
             'address'     => $validated['address'],
             'user_id'     => Auth::id(),
         ]);
+
+        $this->storeGalleryUploads(
+            $boardingHouse,
+            $request->file('gallery_images', []),
+            $request->input('gallery_labels', [])
+        );
 
         return redirect()->route('boarding-houses.index')
             ->with('success', 'Properti kos berhasil ditambahkan.');
@@ -67,10 +83,12 @@ class BoardingHouseController extends Controller
             abort(403, 'Anda tidak berhak mengubah properti kos ini.');
         }
 
+        $boardingHouse->load('images');
         $cities = City::orderBy('name')->get();
         $categories = Category::orderBy('name')->get();
+        $areaLabels = BoardingHouseImage::AREA_LABELS;
 
-        return view('admin.boarding_houses.edit', compact('boardingHouse', 'cities', 'categories'));
+        return view('admin.boarding_houses.edit', compact('boardingHouse', 'cities', 'categories', 'areaLabels'));
     }
 
     public function update(Request $request, BoardingHouse $boardingHouse)
@@ -79,14 +97,36 @@ class BoardingHouseController extends Controller
             abort(403, 'Anda tidak berhak mengubah properti kos ini.');
         }
 
+        $maxGallery = BoardingHouseImage::MAX_PER_BOARDING_HOUSE;
+
         $validated = $request->validate([
-            'name'        => ['required', 'string', 'max:255'],
-            'thumbnail'   => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
-            'city_id'     => ['required', 'integer', 'exists:cities,id'],
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'description' => ['required', 'string'],
-            'address'     => ['required', 'string'],
+            'name'                      => ['required', 'string', 'max:255'],
+            'thumbnail'                 => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            'city_id'                   => ['required', 'integer', 'exists:cities,id'],
+            'category_id'               => ['required', 'integer', 'exists:categories,id'],
+            'description'               => ['required', 'string'],
+            'address'                   => ['required', 'string'],
+            'delete_gallery_ids'        => ['nullable', 'array'],
+            'delete_gallery_ids.*'      => ['integer'],
+            'existing_gallery_labels'   => ['nullable', 'array'],
+            'existing_gallery_labels.*' => ['nullable', 'string', 'max:60'],
+            'gallery_images'            => ['nullable', 'array', "max:{$maxGallery}"],
+            'gallery_images.*'          => ['image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            'gallery_labels'            => ['nullable', 'array'],
+            'gallery_labels.*'          => ['nullable', 'string', 'max:60'],
+        ], [
+            'gallery_images.max' => "Maksimal {$maxGallery} foto galeri per properti kos.",
         ]);
+
+        $deleteIds = collect($validated['delete_gallery_ids'] ?? [])->map(fn ($id) => (int) $id)->all();
+        $existingToKeep = $boardingHouse->images()->whereNotIn('id', $deleteIds)->count();
+        $newFiles = $request->file('gallery_images', []);
+
+        if (($existingToKeep + count($newFiles)) > $maxGallery) {
+            return back()
+                ->withErrors(['gallery_images' => "Total foto galeri melebihi batas maksimal {$maxGallery} foto per properti kos."])
+                ->withInput();
+        }
 
         $payload = [
             'name'        => $validated['name'],
@@ -108,6 +148,31 @@ class BoardingHouseController extends Controller
         }
 
         $boardingHouse->update($payload);
+
+        if (! empty($deleteIds)) {
+            $toDelete = $boardingHouse->images()->whereIn('id', $deleteIds)->get();
+            foreach ($toDelete as $img) {
+                Storage::disk('public')->delete($img->image);
+                $img->delete();
+            }
+        }
+
+        $existingLabels = $request->input('existing_gallery_labels', []);
+        if (! empty($existingLabels)) {
+            foreach ($boardingHouse->images()->get() as $img) {
+                if (array_key_exists($img->id, $existingLabels)) {
+                    $label = trim((string) $existingLabels[$img->id]);
+                    $img->update(['label' => $label !== '' ? $label : null]);
+                }
+            }
+        }
+
+        $this->storeGalleryUploads(
+            $boardingHouse,
+            $newFiles,
+            $request->input('gallery_labels', []),
+            (int) $boardingHouse->images()->max('sort_order') + 1
+        );
 
         return redirect()->route('boarding-houses.index')
             ->with('success', 'Data kos berhasil diperbarui.');
@@ -132,9 +197,26 @@ class BoardingHouseController extends Controller
             Storage::disk('public')->delete($boardingHouse->thumbnail);
         }
 
+        foreach ($boardingHouse->images as $img) {
+            Storage::disk('public')->delete($img->image);
+        }
+
         $boardingHouse->delete();
 
         return redirect()->route('boarding-houses.index')
             ->with('success', 'Properti kos berhasil dihapus.');
+    }
+
+    private function storeGalleryUploads(BoardingHouse $boardingHouse, array $files, array $labels = [], int $startOrder = 0): void
+    {
+        foreach (array_values($files) as $idx => $file) {
+            $path = $file->store('boarding_houses/gallery', 'public');
+            $rawLabel = trim((string) ($labels[$idx] ?? ''));
+            $boardingHouse->images()->create([
+                'image'      => $path,
+                'label'      => $rawLabel !== '' ? $rawLabel : 'Tampak Luar',
+                'sort_order' => $startOrder + $idx,
+            ]);
+        }
     }
 }

@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('header', 'Panel Kelola') — {{ config('app.name', 'SobiKos') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-sobikos.png') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,13 +32,9 @@
                class="fixed inset-y-0 left-0 z-50 w-64 shrink-0 -translate-x-full lg:translate-x-0 border-r border-border bg-card flex flex-col transition-transform duration-200 lg:static lg:z-auto lg:transition-none motion-reduce:transition-none">
             {{-- Header Brand --}}
             <div class="h-16 px-5 border-b border-border flex items-center justify-between gap-2">
-                <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-2.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
-                    <span class="size-8 rounded-lg bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0" aria-hidden="true">
-                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.25v-6.5h-5.5V21H4a1 1 0 0 1-1-1v-9.5Z" />
-                        </svg>
-                    </span>
-                    <span class="font-display text-lg font-medium tracking-[-0.02em]">SobiKos</span>
+                <a href="{{ route('dashboard') }}" class="inline-flex items-center text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
+                    <img src="{{ asset('images/logo-sobikos.png') }}" alt="SobiKos" class="h-7 w-auto object-contain">
+                    <span class="sr-only">SobiKos</span>
                 </a>
 
                 <x-ui.badge variant="secondary">
@@ -165,7 +162,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                             </svg>
                         </button>
-                        <h1 class="text-base sm:text-lg font-semibold tracking-tight text-foreground truncate">
+                        <h1 class="font-sans text-base sm:text-lg font-semibold tracking-tight text-foreground truncate">
                             @yield('header')
                         </h1>
                     </div>
@@ -179,8 +176,8 @@
                 </div>
             </header>
 
-            <main id="admin-main" class="flex-1 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-                <div class="max-w-7xl mx-auto flex flex-col gap-6">
+            <main id="admin-main" class="flex-1 py-6 sm:py-8">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-6">
                     @if(session('success'))
                         <x-ui.alert variant="success" title="Berhasil">
                             {{ session('success') }}
@@ -196,6 +193,89 @@
                     @yield('content')
                 </div>
             </main>
+        </div>
+    </div>
+
+    {{-- Modal Konfirmasi Global Panel Admin --}}
+    <div
+        x-data="{
+            open: false,
+            title: 'Konfirmasi tindakan',
+            message: '',
+            confirmLabel: 'Ya, lanjutkan',
+            destructive: false,
+            pendingForm: null,
+            init() {
+                document.addEventListener('submit', (e) => {
+                    const form = e.target;
+                    if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
+                    e.preventDefault();
+                    this.pendingForm = form;
+                    this.title = form.dataset.confirmTitle || 'Konfirmasi tindakan';
+                    this.message = form.dataset.confirm;
+                    this.confirmLabel = form.dataset.confirmLabel || 'Ya, lanjutkan';
+                    this.destructive = form.dataset.confirmVariant === 'destructive';
+                    this.open = true;
+                });
+            },
+            close() {
+                this.open = false;
+                this.pendingForm = null;
+            },
+            confirm() {
+                const form = this.pendingForm;
+                this.open = false;
+                this.pendingForm = null;
+                if (form) form.submit();
+            }
+        }"
+        @keydown.escape.window="if (open) close()"
+        x-cloak
+        x-show="open"
+        class="fixed inset-0 z-[100] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="title"
+    >
+        <div
+            x-show="open"
+            x-transition.opacity.duration.150ms
+            @click="close()"
+            class="fixed inset-0 bg-stone-950/45 backdrop-blur-[1px]"
+            aria-hidden="true"
+        ></div>
+
+        <div
+            x-show="open"
+            x-transition:enter="transition ease-out duration-150"
+            x-transition:enter-start="opacity-0 scale-95"
+            x-transition:enter-end="opacity-100 scale-100"
+            x-transition:leave="transition ease-in duration-100"
+            x-transition:leave-start="opacity-100 scale-100"
+            x-transition:leave-end="opacity-0 scale-95"
+            class="relative z-10 w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl"
+        >
+            <h3 class="text-base font-semibold text-foreground" x-text="title"></h3>
+            <p class="mt-2 text-sm text-muted-foreground leading-relaxed" x-text="message"></p>
+
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+                <button
+                    type="button"
+                    @click="close()"
+                    class="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                >
+                    Batal
+                </button>
+                <button
+                    type="button"
+                    @click="confirm()"
+                    :class="destructive
+                        ? 'bg-destructive text-white hover:bg-destructive/90'
+                        : 'bg-primary text-primary-foreground hover:bg-primary/90'"
+                    class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors cursor-pointer"
+                    x-text="confirmLabel"
+                ></button>
+            </div>
         </div>
     </div>
 </body>

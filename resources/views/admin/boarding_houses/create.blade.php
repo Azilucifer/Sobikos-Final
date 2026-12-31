@@ -57,6 +57,8 @@
                     >
                 </x-ui.field>
 
+                <x-boarding-house-gallery-input :area-labels="$areaLabels" />
+
                 <x-ui.field name="address" label="Alamat lengkap" for="address" hint="Sertakan nama jalan dan area agar titik peta akurat.">
                     <x-ui.textarea id="address" name="address" rows="2" placeholder="Contoh: Jl. Sukabirus No. 12, Dayeuhkolot" required>{{ old('address') }}</x-ui.textarea>
                 </x-ui.field>

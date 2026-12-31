@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'SobiKos — Sewa Kamar Kos Bulanan & Harian')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-sobikos.png') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,13 +24,9 @@
             <div class="flex h-16 items-center justify-between gap-4">
                 {{-- Brand & Navigasi Utama --}}
                 <div class="flex items-center gap-6">
-                    <a href="{{ route('front.index') }}" class="inline-flex items-center gap-2.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
-                        <span class="size-8 rounded-lg bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0" aria-hidden="true">
-                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.25v-6.5h-5.5V21H4a1 1 0 0 1-1-1v-9.5Z" />
-                            </svg>
-                        </span>
-                        <span class="font-display text-lg font-medium tracking-[-0.02em]">SobiKos</span>
+                    <a href="{{ route('front.index') }}" class="inline-flex items-center text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
+                        <img src="{{ asset('images/logo-sobikos.png') }}" alt="SobiKos" class="h-8 w-auto object-contain">
+                        <span class="sr-only">SobiKos</span>
                     </a>
 
                     <nav aria-label="Navigasi utama" class="hidden md:flex items-center gap-1">
@@ -177,12 +174,8 @@
     <footer class="border-t border-border bg-card mt-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div class="flex items-center gap-2.5">
-                <span class="size-6 rounded-md bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0" aria-hidden="true">
-                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.25v-6.5h-5.5V21H4a1 1 0 0 1-1-1v-9.5Z" />
-                    </svg>
-                </span>
-                <span class="font-display text-base font-medium tracking-[-0.02em] text-foreground">SobiKos</span>
+                <img src="{{ asset('images/logo-sobikos.png') }}" alt="SobiKos" class="h-6 w-auto object-contain">
+                <span class="sr-only">SobiKos</span>
                 <span class="text-sm text-muted-foreground">— Sewa kamar kos transparan di Indonesia</span>
             </div>
             <div class="flex flex-wrap items-center gap-5 text-sm text-muted-foreground">

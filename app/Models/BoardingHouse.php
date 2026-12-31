@@ -59,6 +59,11 @@ class BoardingHouse extends Model
         return $this->hasMany(Room::class);
     }
 
+    public function images()
+    {
+        return $this->hasMany(BoardingHouseImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function testimonials()
     {
         return $this->hasMany(Testimonial::class);

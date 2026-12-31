@@ -40,7 +40,7 @@
                                 <x-ui.button href="{{ route('cities.edit', $city) }}" variant="outline" size="sm">
                                     Ubah
                                 </x-ui.button>
-                                <form action="{{ route('cities.destroy', $city) }}" method="POST" onsubmit="return confirm('Hapus data kota ini?');">
+                                <form action="{{ route('cities.destroy', $city) }}" method="POST" data-confirm="Hapus data kota ini?" data-confirm-title="Hapus kota" data-confirm-label="Ya, hapus" data-confirm-variant="destructive">
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" variant="ghost" size="sm" class="text-destructive hover:text-destructive hover:bg-red-50">

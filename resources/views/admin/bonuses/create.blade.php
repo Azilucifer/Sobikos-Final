@@ -22,14 +22,8 @@
                     <x-ui.input id="name" name="name" :value="old('name')" placeholder="Contoh: WiFi 100 Mbps" required />
                 </x-ui.field>
 
-                <x-ui.field name="icon" label="Ikon standar" for="icon">
-                    <x-ui.select id="icon" name="icon">
-                        @foreach($availableIcons as $key => $label)
-                            <option value="{{ $key }}" {{ old('icon', 'sparkles') === $key ? 'selected' : '' }}>
-                                {{ $label }}
-                            </option>
-                        @endforeach
-                    </x-ui.select>
+                <x-ui.field name="icon" label="Pilih ikon fasilitas" for="icon" hint="Ketik kata kunci untuk mencari dari {{ count($availableIcons) }} ikon yang sudah disediakan.">
+                    <x-icon-picker :available-icons="$availableIcons" :selected="old('icon', 'sparkles')" />
                 </x-ui.field>
 
                 <x-ui.field name="image" label="Gambar khusus (opsional)" for="image" hint="Kosongkan untuk menggunakan ikon standar di atas.">

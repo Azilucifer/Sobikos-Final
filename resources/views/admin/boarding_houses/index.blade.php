@@ -50,7 +50,7 @@
                                 <x-ui.button href="{{ route('boarding-houses.edit', $kos) }}" variant="outline" size="sm">
                                     Ubah
                                 </x-ui.button>
-                                <form action="{{ route('boarding-houses.destroy', $kos) }}" method="POST" onsubmit="return confirm('Hapus properti kos ini beserta seluruh kamarnya?');">
+                                <form action="{{ route('boarding-houses.destroy', $kos) }}" method="POST" data-confirm="Hapus properti kos ini beserta seluruh kamarnya?" data-confirm-title="Hapus properti kos" data-confirm-label="Ya, hapus" data-confirm-variant="destructive">
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" variant="ghost" size="sm" class="text-destructive hover:text-destructive hover:bg-red-50">

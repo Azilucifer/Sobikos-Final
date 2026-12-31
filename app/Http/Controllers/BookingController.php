@@ -62,6 +62,18 @@ class BookingController extends Controller
         return view('front.my_bookings', compact('transactions'));
     }
 
+    public function invoice(Transaction $transaction)
+    {
+        $transaction->load(['room', 'boardingHouse.city', 'boardingHouse.user', 'user']);
+
+        $isOwnerOrAdmin = Auth::user()->ownsOrIsAdmin($transaction->boardingHouse->user_id);
+        if (($transaction->user_id !== Auth::id() && ! $isOwnerOrAdmin) || $transaction->payment_status !== 'paid') {
+            abort(403, 'Kwitansi hanya tersedia untuk transaksi yang sudah disetujui.');
+        }
+
+        return view('front.invoice', compact('transaction'));
+    }
+
     public function review(Transaction $transaction)
     {
         if ($transaction->user_id !== Auth::id() || $transaction->payment_status !== 'paid') {

@@ -3,7 +3,7 @@
 @section('header', 'Rincian transaksi ' . $transaction->code)
 
 @section('content')
-    <div class="max-w-5xl flex flex-col gap-6">
+    <div class="w-full flex flex-col gap-6">
         {{-- Baris Kembali & Status Utama --}}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
@@ -177,45 +177,64 @@
         <x-ui.card class="p-6 flex flex-col gap-4">
             <div>
                 <h2 class="text-base font-semibold text-foreground">Tindakan verifikasi</h2>
-                <p class="text-xs text-muted-foreground mt-0.5">Perubahan status akan otomatis menyesuaikan ketersediaan pintu kamar terkait.</p>
+                <p class="text-xs text-muted-foreground mt-0.5">Perubahan status akan otomatis menyesuaikan ketersediaan unit kamar terkait.</p>
             </div>
 
             <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-border">
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     @if($transaction->payment_status !== 'paid' || ($transaction->payment_status === 'paid' && $transaction->payment_type === 'DP'))
-                        <form action="{{ route('transactions.update', $transaction) }}" method="POST">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="payment_status" value="paid">
-                            @if($transaction->payment_type === 'DP' && $transaction->payment_status === 'paid')
+                        @if($transaction->payment_type === 'DP' && $transaction->payment_status === 'paid')
+                            <form action="{{ route('transactions.update', $transaction) }}" method="POST"
+                                  data-confirm="Konfirmasi bahwa sisa pelunasan DP telah diterima penuh?"
+                                  data-confirm-title="Konfirmasi pelunasan DP"
+                                  data-confirm-label="Ya, tandai lunas">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="payment_status" value="paid">
                                 <input type="hidden" name="action" value="settle_dp">
-                                <x-ui.button type="submit" class="w-full sm:w-auto" onclick="return confirm('Konfirmasi bahwa sisa pelunasan DP telah diterima penuh?');">
+                                <x-ui.button type="submit" class="w-full sm:w-auto">
                                     Konfirmasi pelunasan DP
                                 </x-ui.button>
-                            @else
-                                <x-ui.button type="submit" class="w-full sm:w-auto" onclick="return confirm('Setujui pembayaran pesanan ini?');">
+                            </form>
+                        @else
+                            <form action="{{ route('transactions.update', $transaction) }}" method="POST"
+                                  data-confirm="Setujui pembayaran pesanan ini dan tandai kamar sebagai terisi?"
+                                  data-confirm-title="Terima pembayaran"
+                                  data-confirm-label="Ya, terima pembayaran">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="payment_status" value="paid">
+                                <x-ui.button type="submit" class="w-full sm:w-auto">
                                     Terima pembayaran
                                 </x-ui.button>
-                            @endif
-                        </form>
+                            </form>
+                        @endif
                     @endif
 
                     @if($transaction->payment_status !== 'failed')
-                        <form action="{{ route('transactions.update', $transaction) }}" method="POST">
+                        <form action="{{ route('transactions.update', $transaction) }}" method="POST"
+                              data-confirm="Batalkan transaksi ini dan buka kembali ketersediaan kamar?"
+                              data-confirm-title="Batalkan transaksi"
+                              data-confirm-label="Ya, batalkan"
+                              data-confirm-variant="destructive">
                             @csrf
                             @method('PUT')
                             <input type="hidden" name="payment_status" value="failed">
-                            <x-ui.button type="submit" variant="outline" class="w-full sm:w-auto text-destructive hover:bg-red-50" onclick="return confirm('Batalkan transaksi ini dan buka kembali ketersediaan kamar?');">
+                            <x-ui.button type="submit" variant="outline" class="w-full sm:w-auto text-destructive hover:bg-red-50">
                                 Batalkan transaksi
                             </x-ui.button>
                         </form>
                     @endif
                 </div>
 
-                <form action="{{ route('transactions.destroy', $transaction) }}" method="POST">
+                <form action="{{ route('transactions.destroy', $transaction) }}" method="POST"
+                      data-confirm="Hapus catatan transaksi ini secara permanen? Tindakan ini tidak dapat dibatalkan."
+                      data-confirm-title="Hapus riwayat transaksi"
+                      data-confirm-label="Ya, hapus permanen"
+                      data-confirm-variant="destructive">
                     @csrf
                     @method('DELETE')
-                    <x-ui.button type="submit" variant="ghost" size="sm" class="w-full sm:w-auto text-muted-foreground hover:text-destructive" onclick="return confirm('Hapus catatan transaksi ini secara permanen?');">
+                    <x-ui.button type="submit" variant="ghost" size="sm" class="w-full sm:w-auto text-muted-foreground hover:text-destructive">
                         Hapus riwayat
                     </x-ui.button>
                 </form>

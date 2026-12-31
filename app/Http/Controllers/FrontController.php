@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BoardingHouse;
+use App\Models\Bonus;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\Testimonial;
@@ -14,18 +15,28 @@ class FrontController extends Controller
     {
         $cities = City::orderBy('name')->get();
         $categories = Category::orderBy('name')->get();
+        $availableIcons = Bonus::availableIcons();
+        $usedIcons = Bonus::whereNotNull('icon')->distinct()->pluck('icon')->all();
+        $facilityOptions = ! empty($usedIcons)
+            ? array_intersect_key($availableIcons, array_flip($usedIcons))
+            : $availableIcons;
 
         $search = trim((string) $request->query('q', ''));
         $cityFilter = $request->query('city');
         $categoryFilter = $request->query('category');
+        $facilityFilter = trim((string) $request->query('facility', ''));
+        $minPrice = $request->filled('min_price') ? max(0, (int) $request->query('min_price')) : null;
+        $maxPrice = $request->filled('max_price') ? max(0, (int) $request->query('max_price')) : null;
         $sort = (string) $request->query('sort', 'latest');
 
         $query = BoardingHouse::with(['city', 'category', 'rooms'])
             ->withCount([
                 'rooms',
                 'rooms as available_rooms_count' => fn ($q) => $q->where('is_available', true),
+                'testimonials',
             ])
-            ->withMin('rooms', 'price_per_month');
+            ->withMin('rooms', 'price_per_month')
+            ->withAvg('testimonials', 'rating');
 
         if ($search !== '') {
             $query->where(function ($sub) use ($search) {
@@ -45,6 +56,20 @@ class FrontController extends Controller
             $query->whereHas('category', fn ($catQ) => is_numeric($categoryFilter)
                 ? $catQ->where('id', (int) $categoryFilter)
                 : $catQ->where('slug', $categoryFilter));
+        }
+
+        if ($minPrice !== null || $maxPrice !== null || $facilityFilter !== '') {
+            $query->whereHas('rooms', function ($roomQ) use ($minPrice, $maxPrice, $facilityFilter) {
+                if ($minPrice !== null) {
+                    $roomQ->where('price_per_month', '>=', $minPrice);
+                }
+                if ($maxPrice !== null) {
+                    $roomQ->where('price_per_month', '<=', $maxPrice);
+                }
+                if ($facilityFilter !== '') {
+                    $roomQ->whereHas('bonuses', fn ($bq) => $bq->where('icon', $facilityFilter));
+                }
+            });
         }
 
         match ($sort) {
@@ -67,6 +92,7 @@ class FrontController extends Controller
         return view('front.index', compact(
             'cities',
             'categories',
+            'facilityOptions',
             'boardingHouses',
             'testimonials',
             'totalProperties',
@@ -74,6 +100,9 @@ class FrontController extends Controller
             'search',
             'cityFilter',
             'categoryFilter',
+            'facilityFilter',
+            'minPrice',
+            'maxPrice',
             'sort'
         ));
     }
@@ -81,7 +110,7 @@ class FrontController extends Controller
     public function details($slug)
     {
         $boardingHouse = BoardingHouse::where('slug', $slug)
-            ->with(['rooms.bonuses', 'category', 'city', 'testimonials.user'])
+            ->with(['user', 'images', 'rooms.bonuses', 'category', 'city', 'testimonials.user'])
             ->firstOrFail();
 
         return view('front.details', compact('boardingHouse'));
@@ -96,8 +125,10 @@ class FrontController extends Controller
             ->withCount([
                 'rooms',
                 'rooms as available_rooms_count' => fn ($q) => $q->where('is_available', true),
+                'testimonials',
             ])
             ->withMin('rooms', 'price_per_month')
+            ->withAvg('testimonials', 'rating')
             ->latest()
             ->paginate(9);
 

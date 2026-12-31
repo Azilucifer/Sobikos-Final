@@ -22,6 +22,7 @@ Route::get('/map', [FrontController::class, 'map'])->name('front.map');
 // --- 2. HALAMAN PENGGUNA TERAUTENTIKASI ---
 Route::middleware(['auth'])->group(function () {
     Route::get('/my-bookings', [BookingController::class, 'index'])->name('front.my_bookings');
+    Route::get('/my-bookings/{transaction}/invoice', [BookingController::class, 'invoice'])->name('front.booking.invoice');
     Route::get('/booking/{slug}/{room}', [BookingController::class, 'create'])->name('front.booking');
     Route::post('/booking/{slug}/{room}', [TransactionController::class, 'store'])->name('front.booking.store');
 

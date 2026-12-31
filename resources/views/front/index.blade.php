@@ -4,24 +4,44 @@
 
 @section('content')
     {{-- HERO & PANEL PENCARIAN --}}
-    <section class="border-b border-border bg-card">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+    <section class="relative overflow-hidden bg-background">
+        <img
+            src="{{ asset('images/hero-sobikos.jpg') }}"
+            alt=""
+            aria-hidden="true"
+            class="pointer-events-none select-none absolute inset-0 h-full w-full object-cover object-right"
+        >
+        <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/20 md:via-background/50 md:to-transparent"
+        ></div>
+        <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background via-background/75 to-transparent"
+        ></div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
             @if(session('success'))
                 <x-ui.alert variant="success" title="Pemesanan tercatat" class="mb-8">
                     {{ session('success') }}
                 </x-ui.alert>
             @endif
 
-            <div class="max-w-3xl mb-8">
-                <h1 class="text-3xl sm:text-4xl md:text-5xl font-medium tracking-[-0.025em] text-foreground leading-[1.1]">
+            <div class="max-w-2xl">
+                <h1 class="text-4xl sm:text-5xl md:text-[3.5rem] font-medium tracking-[-0.025em] text-foreground leading-[1.08]">
                     Sewa kamar kos bulanan dan harian di Indonesia
                 </h1>
-                <p class="mt-3 text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-                    Bandingkan {{ $totalProperties }} properti kos terdaftar di {{ $totalCities }} kota dengan rincian harga per bulan, fasilitas nyata, dan sisa pintu kamar yang diperbarui otomatis.
+                <p class="mt-4 text-base sm:text-lg md:text-[1.1875rem] text-muted-foreground max-w-2xl leading-relaxed">
+                    Bandingkan {{ $totalProperties }} properti kos terdaftar di {{ $totalCities }} kota dengan rincian harga per bulan, fasilitas nyata, dan sisa unit kamar yang diperbarui otomatis.
                 </p>
             </div>
+        </div>
+    </section>
 
-            <form method="GET" action="{{ route('front.index') }}" class="rounded-xl border border-border bg-background p-4">
+    {{-- PANEL PENCARIAN (TERPISAH DI BAWAH HERO) --}}
+    <section>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6">
+            <form method="GET" action="{{ route('front.index') }}" class="rounded-xl border border-border bg-card shadow-sm p-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
                     <div class="lg:col-span-4">
                         <label for="q" class="sr-only">Cari nama kos atau lokasi</label>
@@ -80,7 +100,46 @@
                     </div>
                 </div>
 
-                @if(!empty($search) || !empty($cityFilter) || !empty($categoryFilter) || ($sort ?? 'latest') !== 'latest')
+                {{-- Filter Tambahan: Harga & Fasilitas --}}
+                <div class="mt-3 pt-3 border-t border-border/70 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label for="min_price" class="sr-only">Harga minimum per bulan</label>
+                        <x-ui.input
+                            id="min_price"
+                            name="min_price"
+                            type="number"
+                            min="0"
+                            step="50000"
+                            :value="$minPrice ?? ''"
+                            placeholder="Harga min. (Rp / bulan)"
+                        />
+                    </div>
+                    <div>
+                        <label for="max_price" class="sr-only">Harga maksimum per bulan</label>
+                        <x-ui.input
+                            id="max_price"
+                            name="max_price"
+                            type="number"
+                            min="0"
+                            step="50000"
+                            :value="$maxPrice ?? ''"
+                            placeholder="Harga maks. (Rp / bulan)"
+                        />
+                    </div>
+                    <div>
+                        <label for="facility" class="sr-only">Filter fasilitas</label>
+                        <x-ui.select id="facility" name="facility">
+                            <option value="">Semua fasilitas</option>
+                            @foreach($facilityOptions as $iconKey => $iconLabel)
+                                <option value="{{ $iconKey }}" {{ ($facilityFilter ?? '') === $iconKey ? 'selected' : '' }}>
+                                    {{ $iconLabel }}
+                                </option>
+                            @endforeach
+                        </x-ui.select>
+                    </div>
+                </div>
+
+                @if(!empty($search) || !empty($cityFilter) || !empty($categoryFilter) || !empty($facilityFilter) || $minPrice !== null || $maxPrice !== null || ($sort ?? 'latest') !== 'latest')
                     <div class="mt-3 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span class="tabular-nums">Menampilkan {{ $boardingHouses->total() }} properti sesuai kriteria pencarian</span>
                         <a href="{{ route('front.index') }}" class="font-medium text-primary hover:underline">Atur ulang pencarian</a>
@@ -92,7 +151,7 @@
 
     {{-- KATEGORI KOS --}}
     @if($categories->count() > 0)
-        <section class="py-12 border-b border-border">
+        <section class="py-10">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="flex items-baseline justify-between gap-4 mb-6">
                     <h2 class="text-xl font-semibold tracking-tight text-foreground">Kategori hunian</h2>
@@ -162,7 +221,7 @@
 
     {{-- ULASAN PENGHUNI --}}
     @if($testimonials->count() > 0)
-        <section class="py-12 border-t border-border bg-card">
+        <section class="py-12 bg-gradient-to-b from-transparent via-card/65 to-card">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="mb-6">
                     <h2 class="text-xl font-semibold tracking-tight text-foreground">Ulasan penghuni kos</h2>
@@ -171,7 +230,7 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                     @foreach($testimonials as $testi)
-                        <x-ui.card class="p-5 flex items-start gap-4 bg-background">
+                        <x-ui.card class="p-5 flex items-start gap-4 bg-card/95 backdrop-blur-sm">
                             <x-ui.avatar
                                 :name="$testi->user->name ?? 'Penghuni'"
                                 :src="$testi->user && $testi->user->avatar ? Storage::url($testi->user->avatar) : null"

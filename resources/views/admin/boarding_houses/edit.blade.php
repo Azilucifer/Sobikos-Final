@@ -62,6 +62,8 @@
                     >
                 </x-ui.field>
 
+                <x-boarding-house-gallery-input :existing-images="$boardingHouse->images" :area-labels="$areaLabels" />
+
                 <x-ui.field name="address" label="Alamat lengkap" for="address">
                     <x-ui.textarea id="address" name="address" rows="2" required>{{ old('address', $boardingHouse->address) }}</x-ui.textarea>
                 </x-ui.field>

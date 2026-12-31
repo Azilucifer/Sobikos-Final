@@ -54,7 +54,7 @@
                             <p class="line-clamp-2">{{ $item->content }}</p>
                         </td>
                         <td class="px-6 py-4 text-right whitespace-nowrap">
-                            <form action="{{ route('testimonials.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus ulasan ini?');">
+                            <form action="{{ route('testimonials.destroy', $item) }}" method="POST" data-confirm="Hapus ulasan ini?" data-confirm-title="Hapus ulasan" data-confirm-label="Ya, hapus" data-confirm-variant="destructive">
                                 @csrf
                                 @method('DELETE')
                                 <x-ui.button type="submit" variant="ghost" size="sm" class="text-destructive hover:text-destructive hover:bg-red-50">

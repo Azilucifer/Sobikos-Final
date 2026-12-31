@@ -115,6 +115,10 @@
                             @endif
 
                             @if($trx->payment_status === 'paid')
+                                <x-ui.button href="{{ route('front.booking.invoice', $trx->id) }}" target="_blank" variant="outline" size="sm">
+                                    Cetak kwitansi
+                                </x-ui.button>
+
                                 <x-ui.button href="{{ route('front.review', $trx->id) }}" variant="secondary" size="sm">
                                     Tulis ulasan
                                 </x-ui.button>

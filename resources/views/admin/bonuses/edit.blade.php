@@ -23,19 +23,8 @@
                     <x-ui.input id="name" name="name" :value="old('name', $bonus->name)" required />
                 </x-ui.field>
 
-                <x-ui.field name="icon" label="Ikon standar" for="icon">
-                    <div class="flex items-center gap-3">
-                        <div class="size-10 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary shrink-0">
-                            <x-facility-icon :name="$bonus->icon" class="size-5" />
-                        </div>
-                        <x-ui.select id="icon" name="icon" class="flex-1">
-                            @foreach($availableIcons as $key => $label)
-                                <option value="{{ $key }}" {{ old('icon', $bonus->icon ?: 'sparkles') === $key ? 'selected' : '' }}>
-                                    {{ $label }}
-                                </option>
-                            @endforeach
-                        </x-ui.select>
-                    </div>
+                <x-ui.field name="icon" label="Pilih ikon fasilitas" for="icon" hint="Ketik kata kunci untuk mencari dari {{ count($availableIcons) }} ikon yang sudah disediakan.">
+                    <x-icon-picker :available-icons="$availableIcons" :selected="old('icon', $bonus->icon ?: 'sparkles')" />
                 </x-ui.field>
 
                 <x-ui.field name="image" label="Ganti gambar khusus (opsional)" for="image">
