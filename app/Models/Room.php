@@ -37,4 +37,10 @@ class Room extends Model
     {
         return $this->belongsToMany(Bonus::class, 'room_bonuses');
     }
+
+    // Relasi ke Transaksi Sewa
+    public function transactions()
+    {
+        return $this->hasMany(Transaction::class);
+    }
 }

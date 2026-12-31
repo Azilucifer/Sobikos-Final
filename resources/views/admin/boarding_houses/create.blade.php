@@ -63,9 +63,27 @@
                     <x-ui.textarea id="address" name="address" rows="2" placeholder="Contoh: Jl. Sukabirus No. 12, Dayeuhkolot" required>{{ old('address') }}</x-ui.textarea>
                 </x-ui.field>
 
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <x-ui.field name="latitude" label="Latitude peta (opsional)" for="latitude" hint="Salin dari Google Maps agar pin peta akurat (contoh: -6.224100).">
+                        <x-ui.input id="latitude" name="latitude" type="text" :value="old('latitude')" placeholder="-6.224100" />
+                    </x-ui.field>
+                    <x-ui.field name="longitude" label="Longitude peta (opsional)" for="longitude" hint="Kosongkan untuk deteksi otomatis dari alamat.">
+                        <x-ui.input id="longitude" name="longitude" type="text" :value="old('longitude')" placeholder="106.845600" />
+                    </x-ui.field>
+                </div>
+
                 <x-ui.field name="description" label="Deskripsi properti" for="description">
-                    <x-ui.textarea id="description" name="description" rows="4" placeholder="Jelaskan lingkungan sekitar, akses kampus/kantor, dan peraturan kos..." required>{{ old('description') }}</x-ui.textarea>
+                    <x-ui.textarea id="description" name="description" rows="4" placeholder="Jelaskan lingkungan sekitar, akses kampus/kantor, dan keunggulan kos..." required>{{ old('description') }}</x-ui.textarea>
                 </x-ui.field>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <x-ui.field name="house_rules" label="Peraturan kos (opsional)" for="house_rules">
+                        <x-ui.textarea id="house_rules" name="house_rules" rows="3" placeholder="Contoh: Tamu lawan jenis tidak menginap, jaga ketenangan setelah pukul 22.00 WIB.">{{ old('house_rules') }}</x-ui.textarea>
+                    </x-ui.field>
+                    <x-ui.field name="additional_fees" label="Biaya tambahan & ketentuan (opsional)" for="additional_fees">
+                        <x-ui.textarea id="additional_fees" name="additional_fees" rows="3" placeholder="Contoh: Listrik token masing-masing kamar, deposit kunci Rp200.000 (dikembalikan saat keluar).">{{ old('additional_fees') }}</x-ui.textarea>
+                    </x-ui.field>
+                </div>
 
                 <div class="flex items-center gap-3 pt-2">
                     <x-ui.button type="submit">

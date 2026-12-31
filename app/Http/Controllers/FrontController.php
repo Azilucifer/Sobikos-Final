@@ -25,8 +25,13 @@ class FrontController extends Controller
         $cityFilter = $request->query('city');
         $categoryFilter = $request->query('category');
         $facilityFilter = trim((string) $request->query('facility', ''));
-        $minPrice = $request->filled('min_price') ? max(0, (int) $request->query('min_price')) : null;
-        $maxPrice = $request->filled('max_price') ? max(0, (int) $request->query('max_price')) : null;
+        $rawMinPrice = preg_replace('/[^0-9]/', '', (string) $request->query('min_price', ''));
+        $rawMaxPrice = preg_replace('/[^0-9]/', '', (string) $request->query('max_price', ''));
+        $minPrice = $rawMinPrice !== '' ? (int) $rawMinPrice : null;
+        $maxPrice = $rawMaxPrice !== '' ? (int) $rawMaxPrice : null;
+        if ($minPrice !== null && $maxPrice !== null && $minPrice > $maxPrice) {
+            [$minPrice, $maxPrice] = [$maxPrice, $minPrice];
+        }
         $sort = (string) $request->query('sort', 'latest');
 
         $query = BoardingHouse::with(['city', 'category', 'rooms'])
@@ -110,7 +115,7 @@ class FrontController extends Controller
     public function details($slug)
     {
         $boardingHouse = BoardingHouse::where('slug', $slug)
-            ->with(['user', 'images', 'rooms.bonuses', 'category', 'city', 'testimonials.user'])
+            ->with(['user', 'images', 'rooms.bonuses', 'rooms.images', 'category', 'city', 'testimonials.user'])
             ->firstOrFail();
 
         return view('front.details', compact('boardingHouse'));

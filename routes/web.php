@@ -6,6 +6,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CityController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoomController;
@@ -23,6 +24,8 @@ Route::get('/map', [FrontController::class, 'map'])->name('front.map');
 Route::middleware(['auth'])->group(function () {
     Route::get('/my-bookings', [BookingController::class, 'index'])->name('front.my_bookings');
     Route::get('/my-bookings/{transaction}/invoice', [BookingController::class, 'invoice'])->name('front.booking.invoice');
+    Route::get('/favorites', [FavoriteController::class, 'index'])->name('front.favorites');
+    Route::post('/favorites/{boardingHouse}', [FavoriteController::class, 'toggle'])->name('front.favorites.toggle');
     Route::get('/booking/{slug}/{room}', [BookingController::class, 'create'])->name('front.booking');
     Route::post('/booking/{slug}/{room}', [TransactionController::class, 'store'])->name('front.booking.store');
 

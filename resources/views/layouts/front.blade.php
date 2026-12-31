@@ -43,6 +43,10 @@
                                class="px-3 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('front.my_bookings', 'front.review') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60' }}">
                                 Pesanan saya
                             </a>
+                            <a href="{{ route('front.favorites') }}"
+                               class="px-3 py-2 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('front.favorites') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60' }}">
+                                Favorit
+                            </a>
                         @endauth
                     </nav>
                 </div>
@@ -84,6 +88,9 @@
                                 </a>
                                 <a href="{{ route('front.my_bookings') }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary transition-colors">
                                     Pesanan saya
+                                </a>
+                                <a href="{{ route('front.favorites') }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary transition-colors">
+                                    Kos favorit
                                 </a>
                                 @if(Auth::user()->isManager())
                                     <a href="{{ route('dashboard') }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary transition-colors">

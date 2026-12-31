@@ -66,6 +66,27 @@
                             </div>
                         </div>
 
+                        {{-- Stepper Progres Status --}}
+                        @php
+                            $isFailed = $trx->payment_status === 'failed';
+                            $isPaid = $trx->payment_status === 'paid';
+                            $isFullPaid = $isPaid && (int) $trx->remaining_amount === 0;
+                        @endphp
+                        <ol class="grid grid-cols-3 gap-2 text-xs" aria-label="Progres status pesanan">
+                            <li class="flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-emerald-900 font-medium">
+                                <span class="size-1.5 rounded-full bg-emerald-600 shrink-0" aria-hidden="true"></span>
+                                <span class="truncate">1. Diajukan</span>
+                            </li>
+                            <li class="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium {{ $isFailed ? 'border-red-200 bg-red-50/70 text-red-800' : ($isPaid ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900' : 'border-amber-200 bg-amber-50/80 text-amber-900') }}">
+                                <span class="size-1.5 rounded-full shrink-0 {{ $isFailed ? 'bg-red-600' : ($isPaid ? 'bg-emerald-600' : 'bg-amber-500') }}" aria-hidden="true"></span>
+                                <span class="truncate">{{ $isFailed ? '2. Dibatalkan' : ($isPaid ? '2. Terverifikasi' : '2. Menunggu cek') }}</span>
+                            </li>
+                            <li class="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium {{ $isFullPaid ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900' : ($isPaid ? 'border-amber-200 bg-amber-50/80 text-amber-900' : 'border-border bg-secondary/40 text-muted-foreground') }}">
+                                <span class="size-1.5 rounded-full shrink-0 {{ $isFullPaid ? 'bg-emerald-600' : ($isPaid ? 'bg-amber-500' : 'bg-stone-300') }}" aria-hidden="true"></span>
+                                <span class="truncate">{{ $isFullPaid ? '3. Lunas' : ($isPaid ? '3. DP diterima' : '3. Pelunasan') }}</span>
+                            </li>
+                        </ol>
+
                         {{-- Baris Tengah: Jadwal & Tagihan --}}
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-border bg-secondary/40 p-3.5 text-sm">
                             <div>

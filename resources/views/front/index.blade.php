@@ -102,29 +102,57 @@
 
                 {{-- Filter Tambahan: Harga & Fasilitas --}}
                 <div class="mt-3 pt-3 border-t border-border/70 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label for="min_price" class="sr-only">Harga minimum per bulan</label>
-                        <x-ui.input
-                            id="min_price"
-                            name="min_price"
-                            type="number"
-                            min="0"
-                            step="50000"
-                            :value="$minPrice ?? ''"
-                            placeholder="Harga min. (Rp / bulan)"
-                        />
+                    <div
+                        x-data="{
+                            raw: @js($minPrice !== null ? (string) $minPrice : ''),
+                            format(val) {
+                                const digits = String(val || '').replace(/\D/g, '');
+                                this.raw = digits;
+                                return digits ? Number(digits).toLocaleString('id-ID') : '';
+                            }
+                        }"
+                    >
+                        <label for="min_price_display" class="sr-only">Harga minimum per bulan</label>
+                        <input type="hidden" name="min_price" :value="raw">
+                        <div class="relative">
+                            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">Rp</span>
+                            <input
+                                id="min_price_display"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                :value="raw ? Number(raw).toLocaleString('id-ID') : ''"
+                                @input="$event.target.value = format($event.target.value)"
+                                placeholder="Harga min. (contoh: 1.000.000)"
+                                class="flex h-10 w-full rounded-lg border border-input bg-card pl-10 pr-3 py-2 text-sm text-foreground tabular-nums placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                        </div>
                     </div>
-                    <div>
-                        <label for="max_price" class="sr-only">Harga maksimum per bulan</label>
-                        <x-ui.input
-                            id="max_price"
-                            name="max_price"
-                            type="number"
-                            min="0"
-                            step="50000"
-                            :value="$maxPrice ?? ''"
-                            placeholder="Harga maks. (Rp / bulan)"
-                        />
+                    <div
+                        x-data="{
+                            raw: @js($maxPrice !== null ? (string) $maxPrice : ''),
+                            format(val) {
+                                const digits = String(val || '').replace(/\D/g, '');
+                                this.raw = digits;
+                                return digits ? Number(digits).toLocaleString('id-ID') : '';
+                            }
+                        }"
+                    >
+                        <label for="max_price_display" class="sr-only">Harga maksimum per bulan</label>
+                        <input type="hidden" name="max_price" :value="raw">
+                        <div class="relative">
+                            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">Rp</span>
+                            <input
+                                id="max_price_display"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                :value="raw ? Number(raw).toLocaleString('id-ID') : ''"
+                                @input="$event.target.value = format($event.target.value)"
+                                placeholder="Harga maks. (contoh: 3.000.000)"
+                                class="flex h-10 w-full rounded-lg border border-input bg-card pl-10 pr-3 py-2 text-sm text-foreground tabular-nums placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                        </div>
                     </div>
                     <div>
                         <label for="facility" class="sr-only">Filter fasilitas</label>

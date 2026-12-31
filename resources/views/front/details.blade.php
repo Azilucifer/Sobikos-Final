@@ -76,9 +76,21 @@
                         $ownerPhone = '62' . substr($ownerPhone, 1);
                     }
                     $surveyMessage = rawurlencode("Halo, saya tertarik dengan {$boardingHouse->name} di SobiKos. Apakah saya bisa bertanya lebih lanjut atau menjadwalkan survei lokasi?");
+                    $isFavorited = auth()->check() && auth()->user()->favoriteBoardingHouses()->where('boarding_house_id', $boardingHouse->id)->exists();
                 @endphp
-                @if($ownerPhone)
-                    <div class="shrink-0">
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    @auth
+                        <form method="POST" action="{{ route('front.favorites.toggle', $boardingHouse) }}">
+                            @csrf
+                            <x-ui.button type="submit" variant="{{ $isFavorited ? 'secondary' : 'outline' }}">
+                                <svg class="size-4 {{ $isFavorited ? 'fill-current text-rose-600' : 'text-muted-foreground' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
+                                </svg>
+                                <span>{{ $isFavorited ? 'Tersimpan' : 'Simpan kos' }}</span>
+                            </x-ui.button>
+                        </form>
+                    @endauth
+                    @if($ownerPhone)
                         <x-ui.button
                             href="https://wa.me/{{ $ownerPhone }}?text={{ $surveyMessage }}"
                             target="_blank"
@@ -87,8 +99,8 @@
                         >
                             Tanya pemilik / Jadwalkan survei
                         </x-ui.button>
-                    </div>
-                @endif
+                    @endif
+                </div>
             </div>
 
             @php
@@ -207,6 +219,27 @@
                     <h2 class="text-lg font-semibold text-foreground mb-3">Deskripsi hunian</h2>
                     <p class="text-sm sm:text-base text-muted-foreground leading-relaxed whitespace-pre-line max-w-prose">{{ $boardingHouse->description }}</p>
                 </x-ui.card>
+
+                {{-- Peraturan Kos & Biaya Tambahan --}}
+                @if($boardingHouse->house_rules || $boardingHouse->additional_fees)
+                    <x-ui.card class="p-6">
+                        <h2 class="text-lg font-semibold text-foreground mb-4">Peraturan kos & biaya tambahan</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+                            @if($boardingHouse->house_rules)
+                                <div class="rounded-lg border border-border bg-background p-4">
+                                    <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Peraturan hunian</h3>
+                                    <p class="text-foreground/90 whitespace-pre-line leading-relaxed">{{ $boardingHouse->house_rules }}</p>
+                                </div>
+                            @endif
+                            @if($boardingHouse->additional_fees)
+                                <div class="rounded-lg border border-border bg-background p-4">
+                                    <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Biaya tambahan & ketentuan</h3>
+                                    <p class="text-foreground/90 whitespace-pre-line leading-relaxed">{{ $boardingHouse->additional_fees }}</p>
+                                </div>
+                            @endif
+                        </div>
+                    </x-ui.card>
+                @endif
 
                 {{-- Fasilitas --}}
                 <x-ui.card class="p-6">
@@ -329,6 +362,16 @@
                                     @endif
                                 </div>
 
+                                @if($room->images->count() > 0)
+                                    <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+                                        @foreach($room->images->take(4) as $roomImg)
+                                            <a href="{{ Storage::url($roomImg->image) }}" target="_blank" rel="noopener noreferrer" class="shrink-0 w-16 h-12 rounded-md overflow-hidden border border-border bg-muted hover:opacity-90 transition-opacity">
+                                                <img src="{{ Storage::url($roomImg->image) }}" alt="Foto {{ $room->name }}" loading="lazy" class="size-full object-cover">
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+
                                 <div class="pt-3 border-t border-border flex items-center justify-between gap-3">
                                     <div>
                                         <p class="text-sm font-semibold text-foreground tabular-nums">
@@ -369,6 +412,21 @@
                 attribution: '&copy; OpenStreetMap'
             }).addTo(detailMap);
 
+            const savedLat = @json($boardingHouse->latitude !== null ? (float) $boardingHouse->latitude : null);
+            const savedLng = @json($boardingHouse->longitude !== null ? (float) $boardingHouse->longitude : null);
+            const statusEl = document.getElementById('mapStatus');
+
+            if (savedLat !== null && savedLng !== null) {
+                detailMap.setView([savedLat, savedLng], 16);
+                L.marker([savedLat, savedLng]).addTo(detailMap)
+                    .bindPopup(@json('<strong>' . e($boardingHouse->name) . '</strong><br>' . e($boardingHouse->address)))
+                    .openPopup();
+                if (statusEl) {
+                    statusEl.innerHTML = '<span class="size-2 rounded-full bg-emerald-600" aria-hidden="true"></span> Koordinat lokasi tersimpan';
+                }
+                return;
+            }
+
             const address = @json($boardingHouse->address . ', ' . $boardingHouse->city->name . ', Indonesia');
             const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
                 q: address,
@@ -380,7 +438,6 @@
             fetch(url, { headers: { 'Accept': 'application/json', 'User-Agent': 'SobiKos/1.0' } })
                 .then(res => res.json())
                 .then(data => {
-                    const statusEl = document.getElementById('mapStatus');
                     if (data.length > 0) {
                         const lat = parseFloat(data[0].lat);
                         const lon = parseFloat(data[0].lon);

@@ -61,4 +61,9 @@ class User extends Authenticatable
     {
         return $this->isAdmin() || ($ownerUserId !== null && $this->id === $ownerUserId);
     }
+
+    public function favoriteBoardingHouses()
+    {
+        return $this->belongsToMany(BoardingHouse::class, 'favorites')->withTimestamps();
+    }
 }
